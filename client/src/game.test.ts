@@ -134,9 +134,17 @@ describe('sound', () => {
   test('the music starts with the round and stops when it is over', () => {
     const { socket, sound } = withSound()
     socket.receive('game:start', { mode: 'classic', pieces: plenty('J') })
-    expect(sound.calls).toEqual(['start'])
+    expect(sound.calls).toEqual(['height 0', 'start'])
     socket.receive('game:over', { winner: null })
-    expect(sound.calls).toEqual(['start', 'stop'])
+    expect(sound.calls).toEqual(['height 0', 'start', 'stop'])
+  })
+
+  test('the filter follows the tallest column after every change', () => {
+    const { store, sound } = withSound()
+    store.dispatch(beginGame(plenty('O', 'O')))
+    store.dispatch(play({ type: 'hard' }))
+    store.dispatch(play({ type: 'left' }))
+    expect(sound.calls.filter(call => call.startsWith('height'))).toEqual(['height 0', 'height 2', 'height 2'])
   })
 
   test('toggleMute flips the sound and the store', () => {

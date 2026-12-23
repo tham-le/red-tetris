@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { MUTE_KEY, TRACKS, createSound, nextTrack, type SoundEnv } from './sound.ts'
+import { MAX_CUTOFF_HZ, MIN_CUTOFF_HZ, MUTE_KEY, TRACKS, createSound, cutoff, nextTrack, type SoundEnv } from './sound.ts'
 
 const settle = () => new Promise(done => setTimeout(done, 0))
 
@@ -10,6 +10,7 @@ const setup = (options: { stored?: string; blocked?: boolean } = {}) => {
     pauses: 0,
     resumed: 0,
     gains: [] as [number, number][],
+    cutoffs: [] as [number, number, number][],
     store: new Map<string, string>(options.stored === undefined ? [] : [[MUTE_KEY, options.stored]]),
     listening: new Set<string>(),
   }
@@ -27,12 +28,21 @@ const setup = (options: { stored?: string; blocked?: boolean } = {}) => {
     gain: { value: -1, setTargetAtTime: (value: number, at: number) => void state.gains.push([value, at]) },
     connect: () => undefined,
   }
+  const filter = {
+    type: '',
+    frequency: {
+      value: -1,
+      setTargetAtTime: (value: number, at: number, constant: number) => void state.cutoffs.push([value, at, constant]),
+    },
+    connect: () => undefined,
+  }
   const context = {
     currentTime: 3,
     destination: {},
     resume: async () => void state.resumed++,
     createMediaElementSource: () => ({ connect: () => undefined }),
     createGain: () => master,
+    createBiquadFilter: () => filter,
   }
   const env = {
     createAudio: () => audio,
@@ -46,7 +56,7 @@ const setup = (options: { stored?: string; blocked?: boolean } = {}) => {
       removeEventListener: (type: string) => void state.listening.delete(type),
     },
   } as unknown as SoundEnv
-  return { state, master, sound: createSound(env), ended: () => ended(), fire: () => [...state.listening][0] }
+  return { state, master, filter, sound: createSound(env), ended: () => ended(), fire: () => [...state.listening][0] }
 }
 
 describe('nextTrack', () => {
@@ -153,5 +163,47 @@ describe('mute', () => {
     sound.setMuted(false)
     expect(state.gains).toEqual([[0, 3], [1, 3]])
     expect(state.store.get(MUTE_KEY)).toBe('0')
+  })
+})
+
+describe('cutoff', () => {
+  test('goes from dull when the field is empty to open when it is full', () => {
+    expect(cutoff(0)).toBe(MIN_CUTOFF_HZ)
+    expect(cutoff(20)).toBeCloseTo(MAX_CUTOFF_HZ, 5)
+    expect(cutoff(10)).toBeCloseTo(Math.sqrt(MIN_CUTOFF_HZ * MAX_CUTOFF_HZ), 5)
+  })
+
+  test('rises with every row, and stays inside the range for odd values', () => {
+    for (let rows = 1; rows <= 20; rows++) expect(cutoff(rows)).toBeGreaterThan(cutoff(rows - 1))
+    expect([cutoff(-3), cutoff(99)]).toEqual([MIN_CUTOFF_HZ, MAX_CUTOFF_HZ])
+  })
+})
+
+describe('music filter', () => {
+  test('is a low pass, dull for an empty field', async () => {
+    const { sound, filter } = setup()
+    sound.start()
+    await settle()
+    expect([filter.type, filter.frequency.value]).toEqual(['lowpass', MIN_CUTOFF_HZ])
+  })
+
+  test('opens slowly as the stack grows, and only when the height changes', async () => {
+    const { sound, state } = setup()
+    sound.start()
+    await settle()
+    sound.height(0)
+    sound.height(8)
+    sound.height(8)
+    sound.height(9)
+    expect(state.cutoffs).toEqual([[cutoff(8), 3, 0.3], [cutoff(9), 3, 0.3]])
+  })
+
+  test('a height set before the music starts is the first cutoff', async () => {
+    const { sound, filter, state } = setup()
+    sound.height(12)
+    expect(state.cutoffs).toEqual([])
+    sound.start()
+    await settle()
+    expect(filter.frequency.value).toBe(cutoff(12))
   })
 })

@@ -1,3 +1,5 @@
+import { HEIGHT } from '../../shared/board.ts'
+
 export interface Track {
   readonly src: string
   readonly bpm: number
@@ -13,9 +15,16 @@ export const MUTE_KEY = 'red-tetris-muted'
 
 export const nextTrack = (index: number): number => (index + 1) % TRACKS.length
 
+export const MIN_CUTOFF_HZ = 2000
+export const MAX_CUTOFF_HZ = 20000
+
+export const cutoff = (rows: number): number =>
+  MIN_CUTOFF_HZ * (MAX_CUTOFF_HZ / MIN_CUTOFF_HZ) ** (Math.min(Math.max(rows, 0), HEIGHT) / HEIGHT)
+
 export interface Sound {
   start(): void
   stop(): void
+  height(rows: number): void
   setMuted(muted: boolean): void
   isMuted(): boolean
 }
@@ -23,6 +32,7 @@ export interface Sound {
 export const silentSound: Sound = {
   start: () => undefined,
   stop: () => undefined,
+  height: () => undefined,
   setMuted: () => undefined,
   isMuted: () => false,
 }
@@ -40,6 +50,11 @@ interface GainLike extends NodeLike {
   gain: ParamLike
 }
 
+interface FilterLike extends NodeLike {
+  type: string
+  frequency: ParamLike
+}
+
 export interface AudioLike {
   src: string
   play(): Promise<void>
@@ -53,6 +68,7 @@ export interface ContextLike {
   resume(): Promise<void>
   createMediaElementSource(audio: AudioLike): NodeLike
   createGain(): GainLike
+  createBiquadFilter(): FilterLike
 }
 
 export interface SoundEnv {
@@ -64,12 +80,14 @@ export interface SoundEnv {
 
 const GESTURES = ['keydown', 'pointerdown'] as const
 const FADE_S = 0.05
+const FILTER_S = 0.3
 
 export const createSound = (env: SoundEnv): Sound => {
   let muted = env.storage.getItem(MUTE_KEY) === '1'
   let wanted = false
   let index = 0
-  let parts: { audio: AudioLike; context: ContextLike; master: GainLike } | null = null
+  let rows = 0
+  let parts: { audio: AudioLike; context: ContextLike; master: GainLike; filter: FilterLike } | null = null
 
   const setup = () => {
     if (parts !== null) return parts
@@ -77,13 +95,17 @@ export const createSound = (env: SoundEnv): Sound => {
     const context = env.createContext()
     const master = context.createGain()
     master.gain.value = muted ? 0 : 1
-    context.createMediaElementSource(audio).connect(master)
+    const filter = context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = cutoff(rows)
+    context.createMediaElementSource(audio).connect(filter)
+    filter.connect(master)
     master.connect(context.destination)
     audio.addEventListener('ended', () => {
       index = nextTrack(index)
       void begin()
     })
-    parts = { audio, context, master }
+    parts = { audio, context, master, filter }
     return parts
   }
 
@@ -115,6 +137,11 @@ export const createSound = (env: SoundEnv): Sound => {
       for (const gesture of GESTURES) env.events.removeEventListener(gesture, retry)
       parts?.audio.pause()
       index = nextTrack(index)
+    },
+    height(value) {
+      if (value === rows) return
+      rows = value
+      if (parts !== null) parts.filter.frequency.setTargetAtTime(cutoff(rows), parts.context.currentTime, FILTER_S)
     },
     setMuted(value) {
       muted = value

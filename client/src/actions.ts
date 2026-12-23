@@ -1,3 +1,4 @@
+import { columnHeights } from '../../shared/board.ts'
 import type { Mode, PieceSpawn } from '../../shared/protocol.ts'
 import { burstsFor } from './effects.ts'
 import { createGame, step, type Action } from './engine.ts'
@@ -42,6 +43,7 @@ export const beginGame =
   (pieces: readonly PieceSpawn[], mode: Mode = 'classic'): AppThunk =>
   (dispatch, _, { sound }) => {
     dispatch(gameStarted(createGame(pieces, mode)))
+    sound.height(0)
     sound.start()
   }
 
@@ -70,11 +72,14 @@ const showBursts =
 
 export const play =
   (action: Action): AppThunk =>
-  (dispatch, getState, { socket }) => {
+  (dispatch, getState, { socket, sound }) => {
     const current = getState().game.state
     if (current === null) return
     const { state, events } = step(current, action)
-    if (state !== current) dispatch(gameChanged(state))
+    if (state !== current) {
+      dispatch(gameChanged(state))
+      sound.height(Math.max(...columnHeights(state.board)))
+    }
     for (const event of events) {
       if (event.type === 'locked') {
         socket.emit('locked', { board: event.board, cleared: event.cleared })
