@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, test } from 'vitest'
 import { App } from './App.tsx'
 import { bindSocket } from './socket.ts'
-import { createStore } from './store.ts'
+import { createStore, gameChanged } from './store.ts'
+import type { GameState } from './engine.ts'
 import { asGameSocket, fakeSocket } from './testing.ts'
 
 const show = (url: string) => {
@@ -356,5 +357,50 @@ describe('held piece', () => {
     expect(screen.queryByRole('img', { name: /Held piece/ })).toBeNull()
     fireEvent.keyDown(window, { key: 'c' })
     expect(screen.getByRole('img', { name: 'Held piece T' })).toBeTruthy()
+  })
+})
+
+describe('zone ring and count', () => {
+  const zone = (change: Partial<GameState> = {}) => {
+    const view = show('/nebula/tham')
+    act(() => view.socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'playing' }))
+    act(() => view.socket.receive('game:start', { mode: 'zone', pieces: Array.from({ length: 14 }, () => ({ type: 'O', x: 4, y: 0 })) }))
+    act(() => void view.store.dispatch(gameChanged({ ...(view.store.getState().game.state as GameState), ...change })))
+    return view
+  }
+  const ring = () => screen.getByRole('meter', { name: 'Zone meter' })
+
+  test('shows the meter filling, then MAX', () => {
+    zone({ meter: 0.25 })
+    expect([ring().textContent, ring().getAttribute('aria-valuenow'), ring().className]).toEqual(['ZONE', '25', 'ring'])
+    cleanup()
+    zone({ meter: 1 })
+    expect([ring().textContent, ring().className]).toEqual(['MAX', 'ring max'])
+  })
+
+  test('counts the seconds down while the zone runs, rounding up', () => {
+    zone({ meter: 1, zoneLeft: 6200 })
+    expect([ring().textContent, ring().getAttribute('aria-valuenow')]).toEqual(['7', '62'])
+  })
+
+  test('has no ring in classic', () => {
+    show('/nebula/tham')
+    expect(screen.queryByRole('meter')).toBeNull()
+  })
+
+  test('shows how many lines are banked while the zone runs', () => {
+    const board = Array.from({ length: 20 }, (_, y) => Array(10).fill(y >= 18 ? 'banked' : null))
+    const { container } = zone({ meter: 1, zoneLeft: 5000, board })
+    expect(container.querySelector('.count')?.textContent).toBe('2LINES')
+    expect(container.querySelector('.game')?.getAttribute('data-zone')).toBe('1')
+    expect(container.querySelector('.sky')?.className).toBe('sky frozen')
+  })
+
+  test('shows no count and no freeze outside the zone', () => {
+    const board = Array.from({ length: 20 }, (_, y) => Array(10).fill(y >= 18 ? 'banked' : null))
+    const { container } = zone({ board })
+    expect(container.querySelector('.count')).toBeNull()
+    expect(container.querySelector('.game')?.getAttribute('data-zone')).toBe('0')
+    expect(container.querySelector('.sky')?.className).toBe('sky')
   })
 })
