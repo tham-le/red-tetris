@@ -8,7 +8,7 @@ export default defineConfig({
     ],
     coverage: {
       include: ['client/src/**/*.{ts,tsx}', 'server/**/*.ts', 'shared/**/*.ts'],
-      exclude: ['**/*.test.{ts,tsx}'],
+      exclude: ['**/*.test.{ts,tsx}', '**/testing.ts'],
       thresholds: { statements: 70, functions: 70, lines: 70, branches: 50 },
     },
   },
