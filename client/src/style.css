@@ -1,0 +1,64 @@
+:root {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: #fff;
+  font: 600 18px/1.4 system-ui, sans-serif;
+  text-shadow: 0 0 3px #000, 0 1px 5px #000;
+  background: linear-gradient(#000, transparent 45%), #000 url('/scenes/orbit/back.webp') bottom / cover no-repeat fixed;
+}
+main {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  padding: 24px clamp(24px, 8vw, 120px);
+}
+h1 {
+  margin: 0;
+  font-size: clamp(40px, 7vw, 72px);
+  line-height: 1.05;
+}
+h2,
+p {
+  margin: 0;
+}
+form,
+label {
+  display: grid;
+  gap: 6px;
+}
+form {
+  width: min(100%, 300px);
+  gap: 18px;
+}
+input,
+button {
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+}
+input {
+  padding: 0 12px;
+  background: #0009;
+  border: 0;
+  border-bottom: 2px solid #fff9;
+}
+button {
+  justify-self: start;
+  padding: 0 24px;
+  background: #b3121f;
+  border: 0;
+  cursor: pointer;
+}
+:is(input, button):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
