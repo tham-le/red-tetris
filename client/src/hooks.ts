@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { play } from './actions.ts'
 import { useAppDispatch } from './store.ts'
 
+export const TICK_MS = 800
+
 type Key = 'left' | 'right' | 'rotate' | 'down' | 'hard'
 
 const KEYS: Readonly<Record<string, Key>> = {
@@ -24,5 +26,13 @@ export const useKeys = (): void => {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
+  }, [dispatch])
+}
+
+export const useGravity = (): void => {
+  const dispatch = useAppDispatch()
+  useEffect(() => {
+    const id = setInterval(() => dispatch(play({ type: 'tick' })), TICK_MS)
+    return () => clearInterval(id)
   }, [dispatch])
 }

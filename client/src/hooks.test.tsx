@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { beginGame } from './actions.ts'
 import { Game } from './components/Game.tsx'
+import { TICK_MS } from './hooks.ts'
 import { createStore } from './store.ts'
 import { asGameSocket, fakeSocket } from './testing.ts'
 
@@ -22,7 +23,10 @@ const mount = (type: 'T' | 'O' = 'T') => {
 
 const press = (key: string, init: KeyboardEventInit = {}) => act(() => void fireEvent.keyDown(window, { key, ...init }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('keys', () => {
   test('arrows move, turn and soft drop', () => {
@@ -70,5 +74,37 @@ describe('keys', () => {
     unmount()
     press('ArrowLeft')
     expect(piece()).toMatchObject({ x: 3 })
+  })
+})
+
+describe('gravity', () => {
+  test('moves the piece down one row every tick, at a constant speed', () => {
+    vi.useFakeTimers()
+    const { piece } = mount('O')
+    act(() => void vi.advanceTimersByTime(TICK_MS - 1))
+    expect(piece()).toMatchObject({ y: 0 })
+    act(() => void vi.advanceTimersByTime(1))
+    expect(piece()).toMatchObject({ y: 1 })
+    act(() => void vi.advanceTimersByTime(TICK_MS * 3))
+    expect(piece()).toMatchObject({ y: 4 })
+  })
+
+  test('locks the piece on the tick after it touches down', () => {
+    vi.useFakeTimers()
+    const { socket, piece } = mount('O')
+    act(() => void vi.advanceTimersByTime(TICK_MS * 18))
+    expect(piece()).toMatchObject({ y: 18 })
+    expect(socket.sent).toEqual([])
+    act(() => void vi.advanceTimersByTime(TICK_MS))
+    expect(socket.sent[0]?.[0]).toBe('locked')
+    expect(piece()).toMatchObject({ y: 0 })
+  })
+
+  test('stops when the game screen closes', () => {
+    vi.useFakeTimers()
+    const { piece, unmount } = mount('O')
+    unmount()
+    act(() => void vi.advanceTimersByTime(TICK_MS * 5))
+    expect(piece()).toMatchObject({ y: 0 })
   })
 })

@@ -1,8 +1,9 @@
-import { useKeys } from '../hooks.ts'
+import { useGravity, useKeys } from '../hooks.ts'
 import { Field } from './Field.tsx'
 
 export const Game = () => {
   useKeys()
+  useGravity()
   return (
     <section aria-label="Game" className="game">
       <Field />
