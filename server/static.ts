@@ -14,11 +14,12 @@ const CONTENT_TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',
 }
 
-const isFile = async (path: string): Promise<boolean> => {
+const sizeOf = async (path: string): Promise<number | null> => {
   try {
-    return (await stat(path)).isFile()
+    const info = await stat(path)
+    return info.isFile() ? info.size : null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -42,13 +43,15 @@ export const serveStatic = (dir: string) => {
     const requested = toFilePath(root, req.url ?? '/')
     if (requested === null) return refuse(res, 400)
 
-    const found = await isFile(requested)
-    if (!found && !req.headers.accept?.includes('text/html')) return refuse(res, 404)
-    const path = found ? requested : join(root, 'index.html')
-    if (!found && !(await isFile(path))) return refuse(res, 404)
+    const requestedSize = await sizeOf(requested)
+    if (requestedSize === null && !req.headers.accept?.includes('text/html')) return refuse(res, 404)
+    const path = requestedSize === null ? join(root, 'index.html') : requested
+    const size = requestedSize ?? (await sizeOf(path))
+    if (size === null) return refuse(res, 404)
 
     res.writeHead(200, {
       'Content-Type': CONTENT_TYPES[extname(path)] ?? 'application/octet-stream',
+      'Content-Length': size,
       'X-Content-Type-Options': 'nosniff',
     })
     if (req.method === 'HEAD') {

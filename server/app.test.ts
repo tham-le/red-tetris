@@ -41,11 +41,13 @@ const rawStatus = (path: string) =>
 test('serves the bundle with its content type', async () => {
   const res = await fetch(`${base}/bundle.js`)
   expect(res.headers.get('content-type')).toContain('text/javascript')
+  expect(res.headers.get('content-length')).toBe('5')
   expect(await res.text()).toBe('let a')
 })
 
 test('serves the page for a room url, even with a dot in the name', async () => {
   const res = await fetch(`${base}/room/player.one`, { headers: { accept: 'text/html' } })
+  expect(res.headers.get('content-length')).toBe('11')
   expect(await res.text()).toBe('<p>page</p>')
 })
 
@@ -57,6 +59,7 @@ test('answers 404 for a missing asset and 405 for a post', async () => {
 test('answers a head request without a body', async () => {
   const res = await fetch(`${base}/bundle.js`, { method: 'HEAD' })
   expect(res.status).toBe(200)
+  expect(res.headers.get('content-length')).toBe('5')
   expect(await res.text()).toBe('')
 })
 
