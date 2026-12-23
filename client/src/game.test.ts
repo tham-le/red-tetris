@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 import type { PieceSpawn, PieceType } from '../../shared/protocol.ts'
 import { BURST_MS, beginGame, play, toggleMute } from './actions.ts'
 import { bindSocket } from './socket.ts'
-import { createStore, roomLeft } from './store.ts'
+import { createPiece, type GameState } from './engine.ts'
+import { createStore, gameChanged, roomLeft } from './store.ts'
 import { asGameSocket, fakeSocket, fakeSound } from './testing.ts'
 
 const spawns = (...types: PieceType[]): PieceSpawn[] => types.map(type => ({ type, x: type === 'O' ? 4 : 3, y: 0 }))
@@ -145,6 +146,32 @@ describe('sound', () => {
     store.dispatch(play({ type: 'hard' }))
     store.dispatch(play({ type: 'left' }))
     expect(sound.calls.filter(call => call.startsWith('height'))).toEqual(['height 0', 'height 2', 'height 2'])
+  })
+
+  test('keys and locks make their sounds', () => {
+    const { store, sound } = withSound()
+    store.dispatch(beginGame(plenty('T', 'O')))
+    store.dispatch(play({ type: 'left' }))
+    store.dispatch(play({ type: 'rotate' }))
+    store.dispatch(play({ type: 'hard' }))
+    expect(sound.calls.filter(call => call.startsWith('effect'))).toEqual(['effect move', 'effect rotate', 'effect lock'])
+  })
+
+  test('a clear is told how many lines', () => {
+    const { store, sound } = withSound()
+    store.dispatch(beginGame(plenty('O', 'O')))
+    const state = store.getState().game.state as GameState
+    const board = state.board.map((row, y) => (y >= 18 ? row.map((_, x) => (x < 8 ? ('I' as const) : null)) : row))
+    store.dispatch(gameChanged({ ...state, board, piece: createPiece({ type: 'O', x: 8, y: 0 }) }))
+    store.dispatch(play({ type: 'hard' }))
+    expect(sound.calls.filter(call => call.startsWith('effect'))).toEqual(['effect clear 2'])
+  })
+
+  test('a lost game makes its sound', () => {
+    const { store, sound } = withSound()
+    store.dispatch(beginGame(plenty(...Array<PieceType>(6).fill('O'))))
+    for (let i = 0; i < 11; i++) store.dispatch(play({ type: 'hard' }))
+    expect(sound.calls).toContain('effect lost')
   })
 
   test('toggleMute flips the sound and the store', () => {

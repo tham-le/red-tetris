@@ -81,13 +81,29 @@ export const play =
       sound.height(Math.max(...columnHeights(state.board)))
     }
     for (const event of events) {
-      if (event.type === 'locked') {
-        socket.emit('locked', { board: event.board, cleared: event.cleared })
-        dispatch(showBursts(burstsFor(current, action)))
-      } else if (event.type === 'zoneEnd') {
-        socket.emit('zone:end', { board: event.board, cleared: event.cleared })
-        dispatch(showBursts([RELEASE_BURST]))
-      } else if (event.type === 'needPieces') socket.emit('pieces:more', { from: event.from })
-      else if (event.type === 'lost') socket.emit('lost')
+      switch (event.type) {
+        case 'move':
+        case 'rotate':
+          sound.effect(event.type)
+          break
+        case 'locked':
+          socket.emit('locked', { board: event.board, cleared: event.cleared })
+          sound.effect(event.cleared > 0 ? 'clear' : 'lock', event.cleared)
+          dispatch(showBursts(burstsFor(current, action)))
+          break
+        case 'zoneEnd':
+          socket.emit('zone:end', { board: event.board, cleared: event.cleared })
+          dispatch(showBursts([RELEASE_BURST]))
+          break
+        case 'needPieces':
+          socket.emit('pieces:more', { from: event.from })
+          break
+        case 'lost':
+          sound.effect('lost')
+          socket.emit('lost')
+          break
+        case 'zoneStart':
+          break
+      }
     }
   }

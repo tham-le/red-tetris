@@ -29,6 +29,7 @@ export const fakeSound = (muted = false) => {
     start: () => void calls.push('start'),
     stop: () => void calls.push('stop'),
     height: (rows: number) => void calls.push(`height ${rows}`),
+    effect: (kind: string, lines = 0) => void calls.push(lines > 0 ? `effect ${kind} ${lines}` : `effect ${kind}`),
     setMuted: (value: boolean) => {
       current = value
       calls.push(`muted ${value}`)

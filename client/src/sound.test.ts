@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { MAX_CUTOFF_HZ, MIN_CUTOFF_HZ, MUTE_KEY, TRACKS, createSound, cutoff, nextTrack, type SoundEnv } from './sound.ts'
+import { MAX_CUTOFF_HZ, MIN_CUTOFF_HZ, MUTE_KEY, SUBDIVISION, TRACKS, createSound, cutoff, nextTrack, recipe, untilGrid, type EffectKind, type SoundEnv } from './sound.ts'
 
 const settle = () => new Promise(done => setTimeout(done, 0))
 
@@ -11,12 +11,17 @@ const setup = (options: { stored?: string; blocked?: boolean } = {}) => {
     resumed: 0,
     gains: [] as [number, number][],
     cutoffs: [] as [number, number, number][],
+    voices: [] as { kind: string; start: number; stop: number }[],
+    position: 0,
     store: new Map<string, string>(options.stored === undefined ? [] : [[MUTE_KEY, options.stored]]),
     listening: new Set<string>(),
   }
   let ended = () => {}
   const audio = {
     src: '',
+    get currentTime() {
+      return state.position
+    },
     play: async () => {
       if (state.blocked) throw new Error('blocked')
       state.plays.push(audio.src)
@@ -24,25 +29,53 @@ const setup = (options: { stored?: string; blocked?: boolean } = {}) => {
     pause: () => void state.pauses++,
     addEventListener: (_type: 'ended', listener: () => void) => void (ended = listener),
   }
+  const param = () => ({
+    value: 0,
+    setTargetAtTime: () => undefined,
+    setValueAtTime: () => undefined,
+    exponentialRampToValueAtTime: () => undefined,
+  })
   const master = {
-    gain: { value: -1, setTargetAtTime: (value: number, at: number) => void state.gains.push([value, at]) },
+    gain: { ...param(), value: -1, setTargetAtTime: (value: number, at: number) => void state.gains.push([value, at]) },
     connect: () => undefined,
   }
   const filter = {
     type: '',
     frequency: {
+      ...param(),
       value: -1,
       setTargetAtTime: (value: number, at: number, constant: number) => void state.cutoffs.push([value, at, constant]),
     },
     connect: () => undefined,
+  }
+  let gains = 0
+  let filters = 0
+  const source = (kind: string) => {
+    const record = { kind, start: -1, stop: -1 }
+    return {
+      type: '',
+      buffer: null,
+      loop: false,
+      frequency: param(),
+      connect: () => undefined,
+      start: (at: number) => {
+        record.start = at
+        state.voices.push(record)
+      },
+      stop: (at: number) => void (record.stop = at),
+    }
   }
   const context = {
     currentTime: 3,
     destination: {},
     resume: async () => void state.resumed++,
     createMediaElementSource: () => ({ connect: () => undefined }),
-    createGain: () => master,
-    createBiquadFilter: () => filter,
+    sampleRate: 8,
+    createGain: () => (gains++ === 0 ? master : { gain: param(), connect: () => undefined }),
+    createBiquadFilter: () => (filters++ === 0 ? filter : { type: '', frequency: param(), connect: () => undefined }),
+    createOscillator: () => source('sine'),
+    createBuffer: () => ({ getChannelData: () => new Float32Array(8) }),
+    createBufferSource: () => source('noise'),
   }
   const env = {
     createAudio: () => audio,
@@ -205,5 +238,96 @@ describe('music filter', () => {
     sound.start()
     await settle()
     expect(filter.frequency.value).toBe(cutoff(12))
+  })
+})
+
+describe('untilGrid', () => {
+  const step = 60 / 120 / SUBDIVISION
+
+  test('waits for the next sixteenth of a beat', () => {
+    expect(untilGrid(0.1, 120)).toBeCloseTo(step - 0.1 % step, 9)
+    expect(untilGrid(0.2, 120)).toBeCloseTo(0.05, 9)
+  })
+
+  test('plays at once when a grid point has just passed', () => {
+    expect(untilGrid(0.126, 120)).toBe(0)
+    expect(untilGrid(0, 120)).toBe(0)
+  })
+
+  test('never waits longer than a step, and plays at once for a bad position', () => {
+    for (const position of [0.03, 0.11, 7.77]) expect(untilGrid(position, 138)).toBeLessThanOrEqual(60 / 138 / SUBDIVISION)
+    expect([untilGrid(-1, 120), untilGrid(Number.NaN, 120)]).toEqual([0, 0])
+  })
+})
+
+describe('recipe', () => {
+  const kinds: EffectKind[] = ['move', 'rotate', 'lock', 'clear', 'lost']
+
+  test.each(kinds)('%s is a short, quiet or loud enough sound', kind => {
+    const voices = recipe(kind, 2)
+    expect(voices.length).toBeGreaterThan(0)
+    for (const voice of voices) {
+      expect(voice.seconds).toBeGreaterThan(0)
+      expect(voice.seconds).toBeLessThanOrEqual(1)
+      expect(voice.volume).toBeGreaterThan(0)
+      expect(voice.volume).toBeLessThanOrEqual(0.5)
+      expect(voice.from).toBeGreaterThan(0)
+      expect(voice.to).toBeGreaterThan(0)
+    }
+  })
+
+  test('a bigger clear lasts longer and is louder', () => {
+    const [, one] = recipe('clear', 1)
+    const [, four] = recipe('clear', 4)
+    expect(four?.seconds).toBeGreaterThan(one?.seconds ?? 0)
+    expect(four?.volume).toBeGreaterThan(one?.volume ?? 0)
+  })
+})
+
+describe('effects', () => {
+  const playing = async (position = 0.1) => {
+    const made = setup()
+    made.state.position = position
+    made.sound.start()
+    await settle()
+    return made
+  }
+
+  test('lock and clear wait for the beat of the current track', async () => {
+    const { sound, state } = await playing(0.1)
+    const wait = untilGrid(0.1, TRACKS[0]?.bpm ?? 0)
+    sound.effect('lock')
+    expect(state.voices.map(voice => voice.kind)).toEqual(['sine', 'noise'])
+    for (const voice of state.voices) expect(voice.start).toBeCloseTo(3 + wait, 9)
+    state.voices.length = 0
+    sound.effect('clear', 3)
+    expect(state.voices).toHaveLength(2)
+    expect(state.voices[0]?.start).toBeCloseTo(3 + wait, 9)
+  })
+
+  test('move and rotate play at once, and every voice stops after it starts', async () => {
+    const { sound, state } = await playing(0.1)
+    sound.effect('move')
+    sound.effect('rotate')
+    expect(state.voices.map(voice => voice.start)).toEqual([3, 3])
+    expect(state.voices.every(voice => voice.stop > voice.start)).toBe(true)
+  })
+
+  test('the beat follows the track that plays now', async () => {
+    const { sound, state, ended } = await playing(0.1)
+    ended()
+    await settle()
+    sound.effect('lock')
+    expect(state.voices[0]?.start).toBeCloseTo(3 + untilGrid(0.1, TRACKS[1]?.bpm ?? 0), 9)
+  })
+
+  test('makes no sound before the music started, or when muted', async () => {
+    const early = setup()
+    early.sound.effect('lock')
+    expect(early.state.voices).toEqual([])
+    const { sound, state } = await playing()
+    sound.setMuted(true)
+    sound.effect('lock')
+    expect(state.voices).toEqual([])
   })
 })
