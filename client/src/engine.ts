@@ -1,7 +1,5 @@
+import { HEIGHT, WIDTH } from '../../shared/board.ts'
 import type { Board, Cell, PieceSpawn, PieceType } from '../../shared/protocol.ts'
-
-export const WIDTH = 10
-export const HEIGHT = 20
 
 export type Shape = readonly (readonly boolean[])[]
 export type Rotation = 0 | 1 | 2 | 3

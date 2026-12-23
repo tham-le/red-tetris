@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest'
+import { HEIGHT, WIDTH } from '../../shared/board.ts'
 import type { Board, Cell, PieceSpawn, PieceType } from '../../shared/protocol.ts'
 import {
-  HEIGHT,
   SHAPES,
-  WIDTH,
   addPenalty,
   cellsOf,
   clearLines,
