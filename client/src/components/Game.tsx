@@ -5,6 +5,7 @@ import { Field } from './Field.tsx'
 import { Incoming } from './Incoming.tsx'
 import { Opponents } from './Opponents.tsx'
 import { Preview } from './Preview.tsx'
+import { Stats } from './Stats.tsx'
 
 export const Game = ({ me }: { me: string }) => {
   useKeys()
@@ -14,6 +15,7 @@ export const Game = ({ me }: { me: string }) => {
   return (
     <section aria-label="Game" className="game">
       <aside className="side left">
+        <Stats />
         {game?.status === 'lost' && <p role="status">You are out. The others are still playing.</p>}
         <p>Left and right move, up turns, down drops one row, space drops all the way.</p>
       </aside>

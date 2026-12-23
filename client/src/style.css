@@ -348,3 +348,19 @@ button:hover {
     display: none;
   }
 }
+
+.stats {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.stats dt {
+  font-size: 14px;
+}
+.stats dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}

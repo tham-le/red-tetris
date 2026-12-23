@@ -301,3 +301,22 @@ describe('bursts', () => {
     expect(container.querySelectorAll('.well .burst i')).toHaveLength(3)
   })
 })
+
+describe('score', () => {
+  const start = (mode: string) => {
+    const view = show('/nebula/tham')
+    act(() => view.socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'playing' }))
+    act(() => view.socket.receive('game:start', { mode, pieces: Array.from({ length: 14 }, () => ({ type: 'O', x: 4, y: 0 })) }))
+    return view
+  }
+
+  test('zone shows lines, score and stage', () => {
+    start('zone')
+    expect(screen.getByLabelText('Score').textContent).toBe('LINES0SCORE0STAGE1')
+  })
+
+  test('classic shows no score', () => {
+    start('classic')
+    expect(screen.queryByLabelText('Score')).toBeNull()
+  })
+})

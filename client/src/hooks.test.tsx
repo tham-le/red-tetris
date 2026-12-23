@@ -3,7 +3,7 @@ import { Provider } from 'react-redux'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { beginGame } from './actions.ts'
 import { Game } from './components/Game.tsx'
-import { TICK_MS } from './hooks.ts'
+import { TICK_MS, tickMs } from './hooks.ts'
 import { createStore } from './store.ts'
 import { asGameSocket, fakeSocket } from './testing.ts'
 
@@ -106,5 +106,14 @@ describe('gravity', () => {
     unmount()
     act(() => void vi.advanceTimersByTime(TICK_MS * 5))
     expect(piece()).toMatchObject({ y: 0 })
+  })
+})
+
+describe('tickMs', () => {
+  test('is the constant speed for the first stage and for unknown stages, faster after', () => {
+    expect(tickMs(0)).toBe(TICK_MS)
+    expect(tickMs(9)).toBe(TICK_MS)
+    expect(tickMs(1)).toBeLessThan(tickMs(0))
+    expect(tickMs(2)).toBeLessThan(tickMs(1))
   })
 })

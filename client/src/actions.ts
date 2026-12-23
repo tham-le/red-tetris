@@ -27,9 +27,9 @@ export const startGame =
   }
 
 export const beginGame =
-  (pieces: readonly PieceSpawn[]): AppThunk =>
+  (pieces: readonly PieceSpawn[], mode: Mode = 'classic'): AppThunk =>
   dispatch => {
-    dispatch(gameStarted(createGame(pieces)))
+    dispatch(gameStarted(createGame(pieces, mode)))
   }
 
 const showBursts =

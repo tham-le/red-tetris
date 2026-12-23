@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
 import { play } from './actions.ts'
-import { useAppDispatch } from './store.ts'
+import { useAppDispatch, useAppSelector } from './store.ts'
 
 export const TICK_MS = 800
+const STAGE_TICK_MS = [TICK_MS, 600, 450]
+
+export const tickMs = (stage: number): number => STAGE_TICK_MS[stage] ?? TICK_MS
 
 type Key = 'left' | 'right' | 'rotate' | 'down' | 'hard'
 
@@ -31,8 +34,9 @@ export const useKeys = (): void => {
 
 export const useGravity = (): void => {
   const dispatch = useAppDispatch()
+  const stage = useAppSelector(state => state.game.state?.stage ?? 0)
   useEffect(() => {
-    const id = setInterval(() => dispatch(play({ type: 'tick' })), TICK_MS)
+    const id = setInterval(() => dispatch(play({ type: 'tick' })), tickMs(stage))
     return () => clearInterval(id)
-  }, [dispatch])
+  }, [dispatch, stage])
 }

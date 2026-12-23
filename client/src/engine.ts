@@ -1,5 +1,5 @@
 import { HEIGHT, WIDTH } from '../../shared/board.ts'
-import type { Board, Cell, PieceSpawn, PieceType } from '../../shared/protocol.ts'
+import type { Board, Cell, Mode, PieceSpawn, PieceType } from '../../shared/protocol.ts'
 
 export type Shape = readonly (readonly boolean[])[]
 export type Rotation = 0 | 1 | 2 | 3
@@ -113,6 +113,10 @@ export interface GameState {
   readonly requested: number
   readonly penalty: number
   readonly status: 'playing' | 'lost'
+  readonly mode: Mode
+  readonly lines: number
+  readonly score: number
+  readonly stage: number
 }
 
 export type Action =
@@ -147,14 +151,40 @@ const spawnNext = (state: GameState): StepResult => {
   return collides(state.board, piece) ? lost(spawned) : idle(spawned)
 }
 
-export const createGame = (pieces: readonly PieceSpawn[]): GameState =>
-  spawnNext({ board: emptyBoard(), piece: null, pieces, next: 0, requested: 0, penalty: 0, status: 'playing' }).state
+export const createGame = (pieces: readonly PieceSpawn[], mode: Mode = 'classic'): GameState =>
+  spawnNext({
+    board: emptyBoard(),
+    piece: null,
+    pieces,
+    next: 0,
+    requested: 0,
+    penalty: 0,
+    status: 'playing',
+    mode,
+    lines: 0,
+    score: 0,
+    stage: 0,
+  }).state
+
+export const STAGE_LINES = 10
+export const LAST_STAGE = 2
+
+const scored = (state: GameState, cleared: number): GameState => {
+  if (state.mode !== 'zone' || cleared === 0) return state
+  const lines = state.lines + cleared
+  return {
+    ...state,
+    lines,
+    score: state.score + 100 * cleared * cleared,
+    stage: Math.min(LAST_STAGE, Math.floor(lines / STAGE_LINES)),
+  }
+}
 
 const settle = (state: GameState, piece: Piece): StepResult => {
   if (cellsOf(piece).some(([, y]) => y < 0)) return lost(state)
   const { board: cleared, cleared: lines } = clearLines(lock(state.board, piece))
   const { board, overflow } = addPenalty(cleared, state.penalty)
-  const settled = { ...state, board, piece: null, penalty: 0 }
+  const settled = { ...scored(state, lines), board, piece: null, penalty: 0 }
   const result = overflow ? lost(settled) : spawnNext(settled)
   return { state: result.state, events: [{ type: 'locked', board, cleared: lines }, ...result.events] }
 }

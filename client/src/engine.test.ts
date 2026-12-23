@@ -376,3 +376,33 @@ describe('clearedRows', () => {
     expect(clearedRows(emptyBoard())).toEqual([])
   })
 })
+
+describe('score and stages', () => {
+  const twoRows = (mode: 'classic' | 'zone', lines = 0) => {
+    const board = emptyBoard().map((row, y) => (y >= 18 ? row.map((_, x) => (x < 8 ? ('I' as const) : null)) : row))
+    const game = createGame(padded('O'), mode)
+    return { ...game, piece: createPiece({ type: 'O', x: 8, y: 0 }), board, lines }
+  }
+
+  test('classic keeps no score, no lines and the first stage', () => {
+    const { state } = step(twoRows('classic'), { type: 'hard' })
+    expect([state.lines, state.score, state.stage]).toEqual([0, 0, 0])
+  })
+
+  test('zone counts the lines and scores 100 times the square of a clear', () => {
+    const { state } = step(twoRows('zone'), { type: 'hard' })
+    expect([state.lines, state.score, state.stage]).toEqual([2, 400, 0])
+  })
+
+  test('a lock that clears nothing changes nothing', () => {
+    const { state } = step({ ...twoRows('zone'), board: emptyBoard() }, { type: 'hard' })
+    expect([state.lines, state.score]).toEqual([0, 0])
+  })
+
+  test('every 10 lines is a new stage, and the last stage stays', () => {
+    expect(step(twoRows('zone', 7), { type: 'hard' }).state.stage).toBe(0)
+    expect(step(twoRows('zone', 8), { type: 'hard' }).state.stage).toBe(1)
+    expect(step(twoRows('zone', 18), { type: 'hard' }).state.stage).toBe(2)
+    expect(step(twoRows('zone', 40), { type: 'hard' }).state.stage).toBe(2)
+  })
+})
