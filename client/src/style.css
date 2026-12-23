@@ -16,13 +16,12 @@ main {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 32px;
+  gap: 16px;
   padding: 24px clamp(24px, 8vw, 120px);
 }
 h1 {
   margin: 0;
-  font-size: clamp(40px, 7vw, 72px);
+  font-size: clamp(28px, 4vw, 44px);
   line-height: 1.05;
 }
 h2,
@@ -64,10 +63,19 @@ button {
 }
 
 .game {
-  --cell: min(calc((100dvh - 120px) / 20), 7vw);
+  --cell: min(calc((100dvh - 190px) / 20), 7vw);
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.game aside {
+  display: grid;
+  gap: 16px;
+  max-width: 240px;
 }
 .field {
   display: grid;
+  width: max-content;
   grid-template-columns: repeat(10, var(--cell));
   grid-auto-rows: var(--cell);
   background: #000d;
