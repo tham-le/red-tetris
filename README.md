@@ -39,6 +39,16 @@ When you clear n lines, every opponent still playing gets n minus 1 penalty rows
 
 You lose when a new piece has no room to appear, when a piece locks above the field, or when penalty rows push blocks out of the top.
 
+## Zone mode
+
+The host chooses Classic or Zone in the lobby. Zone is an extra mode on the same field. Classic has none of what follows: no score, no hold, no Zone, and the speed never changes.
+
+A clear of n lines scores 100 times n squared. Every 10 lines is a new stage, up to stage 3. The fall speed goes from 800 ms to 600 ms to 450 ms, and the scene and colours change with each stage.
+
+C holds the piece, once for each piece.
+
+Each cleared line fills one eighth of the Zone meter. When the ring says MAX, Z starts the Zone. It lasts 10 seconds. The piece stops falling, Down drops it one row and locks it when it cannot move, and full rows are not cleared. They are kept at the bottom as white rows. The Zone ends when the time is up, or when the next piece has no room. Then all the white rows clear together, as one clear of n lines. The other players get n minus 1 penalty rows, as for any other clear.
+
 ## How it is built
 
 The game logic is in `client/src/engine.ts`. It is a pure function, `step(state, action)`, that returns a new state and a list of events. It reads no clock. The gravity timer sends a `tick` action. A Redux thunk in `client/src/actions.ts` calls `step`, stores the state, and sends the events to the socket.
@@ -52,9 +62,10 @@ Messages from the client:
 | Message | Payload | Meaning |
 | --- | --- | --- |
 | `join` | `{ room, name }` | Enter a room, once per connection |
-| `start` | `{ mode }` | Host only. Start or restart a round |
+| `start` | `{ mode }` | Host only. Start or restart a round. `mode` is `classic` or `zone` |
 | `locked` | `{ board, cleared }` | A piece locked. The board is after the lock |
 | `pieces:more` | `{ from }` | The queue is low. `from` is the number of pieces held |
+| `zone:end` | `{ board, cleared }` | Zone rounds only. The Zone ended and `cleared` white rows (up to 20) cleared at once |
 | `lost` | none | This player topped out |
 
 Messages from the server:
@@ -73,11 +84,12 @@ Leaving a room is closing the page. The server sees the disconnect, marks the pl
 
 The server does not trust the client. It checks:
 
-- Every payload: names, a 20 by 10 board of known cells, a cleared count from 0 to 4, an integer `from`.
+- Every payload: names, a 20 by 10 board of known cells, a cleared count from 0 to 4 (0 to 20 for `zone:end`), an integer `from`.
 - Cleared lines against locks: `10 * cleared <= 4 * locks` for the whole round, since a piece has 4 cells and a line has 10.
 - At most 25 `locked` messages per second per player.
 - Pieces are served at most 28 ahead of the locks of that player, and only when `from` matches what was already served.
 - Only the host starts, nobody joins during a round, and a room holds 8 players.
+- `zone:end` is ignored unless the round was started in Zone mode.
 - Empty rooms are deleted.
 
 ## Credits
