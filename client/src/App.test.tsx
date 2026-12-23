@@ -193,3 +193,52 @@ describe('next piece, result and restart', () => {
     expect(screen.getByRole('status').textContent).toBe('Game over')
   })
 })
+
+describe('opponents', () => {
+  const room = (out: string[] = []) => ({ players: ['tham', 'vega', 'orion'], host: 'tham', out, status: 'playing' })
+  const start = () => {
+    const view = show('/nebula/tham')
+    act(() => view.socket.receive('room', room()))
+    act(() => view.socket.receive('game:start', { mode: 'classic', pieces: [{ type: 'O', x: 4, y: 0 }] }))
+    return view
+  }
+  const bars = (container: HTMLElement, name: string) =>
+    [...container.querySelectorAll(`[aria-label="Spectrum of ${name}"] div`)].map(bar => (bar as HTMLElement).style.height)
+
+  test('lists the other players, not this one', () => {
+    start()
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['vega', 'orion'])
+  })
+
+  test('draws an empty spectrum until the server sends one', () => {
+    const { container } = start()
+    expect(bars(container, 'vega')).toEqual(Array(10).fill('0%'))
+  })
+
+  test('draws the column heights the server sends, as a share of the field', () => {
+    const { socket, container } = start()
+    act(() => socket.receive('spectrum', { player: 'vega', heights: [0, 1, 2, 5, 10, 20, 0, 0, 0, 4] }))
+    expect(bars(container, 'vega')).toEqual(['0%', '5%', '10%', '25%', '50%', '100%', '0%', '0%', '0%', '20%'])
+    expect(bars(container, 'orion')).toEqual(Array(10).fill('0%'))
+  })
+
+  test('marks a player who is out', () => {
+    const { socket } = start()
+    act(() => socket.receive('room', room(['orion'])))
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['vega', 'orion (out)'])
+  })
+
+  test('a new round clears the spectrums', () => {
+    const { socket, container } = start()
+    act(() => socket.receive('spectrum', { player: 'vega', heights: Array(10).fill(3) }))
+    act(() => socket.receive('game:start', { mode: 'classic', pieces: [{ type: 'O', x: 4, y: 0 }] }))
+    expect(bars(container, 'vega')).toEqual(Array(10).fill('0%'))
+  })
+
+  test('shows nothing when playing alone', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'playing' }))
+    act(() => socket.receive('game:start', { mode: 'classic', pieces: [{ type: 'O', x: 4, y: 0 }] }))
+    expect(screen.queryByRole('list', { name: 'Opponents' })).toBeNull()
+  })
+})

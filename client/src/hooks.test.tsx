@@ -14,7 +14,7 @@ const mount = (type: 'T' | 'O' = 'T') => {
   store.dispatch(beginGame(pieces))
   const view = render(
     <Provider store={store}>
-      <Game />
+      <Game me="tham" />
     </Provider>,
   )
   const piece = () => store.getState().game.state?.piece

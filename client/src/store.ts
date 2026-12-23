@@ -43,22 +43,28 @@ const room = createSlice({
 
 interface Game {
   state: GameState | null
+  spectrums: Record<string, number[]>
 }
 
 const game = createSlice({
   name: 'game',
-  initialState: { state: null } as Game,
+  initialState: { state: null, spectrums: {} } as Game,
   reducers: {
-    gameChanged: (_, action: PayloadAction<GameState>) => ({ state: action.payload }),
+    gameStarted: (_, action: PayloadAction<GameState>) => ({ state: action.payload, spectrums: {} }),
+    gameChanged: (game, action: PayloadAction<GameState>) => ({ ...game, state: action.payload }),
+    spectrumChanged: (game, action: PayloadAction<{ player: string; heights: number[] }>) => ({
+      ...game,
+      spectrums: { ...game.spectrums, [action.payload.player]: action.payload.heights },
+    }),
   },
   extraReducers: builder => {
-    builder.addCase(roomLeft, () => ({ state: null }))
+    builder.addCase(roomLeft, () => ({ state: null, spectrums: {} }))
   },
 })
 
 export const { connectionChanged } = connection.actions
 export const { roomUpdated, joinFailed, roomLeft, gameOver } = room.actions
-export const { gameChanged } = game.actions
+export const { gameStarted, gameChanged, spectrumChanged } = game.actions
 
 export const createStore = (socket: GameSocket) =>
   configureStore({

@@ -1,9 +1,10 @@
 import { useGravity, useKeys } from '../hooks.ts'
 import { useAppSelector } from '../store.ts'
 import { Field } from './Field.tsx'
+import { Opponents } from './Opponents.tsx'
 import { Preview } from './Preview.tsx'
 
-export const Game = () => {
+export const Game = ({ me }: { me: string }) => {
   useKeys()
   useGravity()
   const game = useAppSelector(state => state.game.state)
@@ -16,6 +17,7 @@ export const Game = () => {
         {game?.status === 'lost' && <p role="status">You are out. The others are still playing.</p>}
         <p>Left and right move, up turns, down drops one row, space drops all the way.</p>
       </aside>
+      <Opponents me={me} />
     </section>
   )
 }

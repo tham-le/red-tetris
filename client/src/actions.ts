@@ -1,6 +1,6 @@
 import type { Mode, PieceSpawn } from '../../shared/protocol.ts'
 import { createGame, step, type Action } from './engine.ts'
-import { connectionChanged, gameChanged, roomLeft, type AppThunk } from './store.ts'
+import { connectionChanged, gameChanged, gameStarted, roomLeft, type AppThunk } from './store.ts'
 
 export const joinRoom =
   (room: string, name: string): AppThunk<() => void> =>
@@ -26,7 +26,7 @@ export const startGame =
 export const beginGame =
   (pieces: readonly PieceSpawn[]): AppThunk =>
   dispatch => {
-    dispatch(gameChanged(createGame(pieces)))
+    dispatch(gameStarted(createGame(pieces)))
   }
 
 export const play =

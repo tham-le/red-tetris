@@ -101,3 +101,27 @@ button {
   grid-auto-rows: 18px;
   width: max-content;
 }
+
+.opponents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.spectrum {
+  display: grid;
+  grid-template-columns: repeat(10, 6px);
+  align-items: end;
+  gap: 1px;
+  width: max-content;
+  height: 60px;
+  border-bottom: 1px solid #fffa;
+}
+.spectrum div {
+  background: #ec4b46;
+}
+.opponents .out {
+  opacity: 0.4;
+}

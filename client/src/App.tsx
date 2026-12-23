@@ -50,7 +50,7 @@ const Room = () => {
         </p>
       )}
       {error === null && status === null && <p role="status">{connection}</p>}
-      {status === 'playing' && playing && <Game />}
+      {status === 'playing' && playing && <Game me={player.trim()} />}
       {status === 'over' && <Result me={player.trim()} />}
       {status !== null && !(status === 'playing' && playing) && <Lobby me={player.trim()} />}
     </section>
