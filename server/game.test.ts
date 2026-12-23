@@ -124,6 +124,12 @@ const playing = (...names: string[]) => {
   return game
 }
 
+const inZone = (...names: string[]) => {
+  const game = roomOf(...names)
+  game.start('s0', 'zone')
+  return game
+}
+
 const warm = (game: Game, id: string, count: number) => {
   for (let i = 0; i < count; i++) game.locked(id, stack(1), 0, i * 100)
 }
@@ -154,6 +160,38 @@ describe('Game locks', () => {
 
   test('refuses a lock that claims impossible lines', () => {
     expect(playing('tham', 'vega').locked('s0', stack(0), 4, 0)).toBeNull()
+  })
+})
+
+describe('Game zone end', () => {
+  test('in a zone round it sends the spectrum and n - 1 penalty rows like a lock', () => {
+    const game = inZone('tham', 'vega', 'orion')
+    warm(game, 's0', 22)
+    expect(game.zoneEnded('s0', stack(2), 9, 5000)).toEqual({
+      name: 'tham',
+      heights: Array(WIDTH).fill(2),
+      rows: 8,
+      victims: ['s1', 's2'],
+    })
+  })
+
+  test('in a classic round it is refused', () => {
+    const game = playing('tham', 'vega')
+    warm(game, 's0', 20)
+    expect(game.zoneEnded('s0', stack(2), 3, 5000)).toBeNull()
+  })
+
+  test('the lines must still be paid for with locks', () => {
+    const game = inZone('tham', 'vega')
+    warm(game, 's0', 4)
+    expect(game.zoneEnded('s0', stack(2), 20, 5000)).toBeNull()
+  })
+
+  test('is refused for a player who is out or outside a round', () => {
+    const game = inZone('tham', 'vega', 'orion')
+    game.lost('s1')
+    expect(game.zoneEnded('s1', stack(1), 0, 0)).toBeNull()
+    expect(roomOf('tham').zoneEnded('s0', stack(1), 0, 0)).toBeNull()
   })
 })
 

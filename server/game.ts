@@ -84,6 +84,10 @@ export class Game {
     return { name: player.name, heights: player.heights, rows, victims: rows > 0 ? others.map(other => other.id) : [] }
   }
 
+  zoneEnded(id: string, board: Board, cleared: number, now: number): LockResult | null {
+    return this.mode === 'zone' ? this.locked(id, board, cleared, now) : null
+  }
+
   more(id: string, from: number): PieceSpawn[] | null {
     const player = this.players.get(id)
     if (this.status !== 'playing' || !player?.alive || from !== player.served) return null

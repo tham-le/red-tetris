@@ -32,10 +32,14 @@ export const parseJoin = (payload: unknown): { room: string; name: string } | nu
 export const parseStart = (payload: unknown): { mode: Mode } | null =>
   isRecord(payload) && MODES.has(payload.mode) ? { mode: payload.mode as Mode } : null
 
-export const parseLocked = (payload: unknown): { board: Board; cleared: number } | null =>
-  isRecord(payload) && isBoard(payload.board) && isCount(payload.cleared, MAX_LINES_PER_LOCK)
+const parseBoardAndCount = (payload: unknown, max: number): { board: Board; cleared: number } | null =>
+  isRecord(payload) && isBoard(payload.board) && isCount(payload.cleared, max)
     ? { board: payload.board, cleared: payload.cleared }
     : null
+
+export const parseLocked = (payload: unknown) => parseBoardAndCount(payload, MAX_LINES_PER_LOCK)
+
+export const parseZoneEnd = (payload: unknown) => parseBoardAndCount(payload, HEIGHT)
 
 export const parseMore = (payload: unknown): { from: number } | null =>
   isRecord(payload) && isCount(payload.from, 100_000) ? { from: payload.from } : null

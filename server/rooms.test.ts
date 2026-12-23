@@ -107,6 +107,26 @@ describe('playing a round', () => {
     expect(await quiet).toEqual([true, true])
   })
 
+  test('zone:end sends the spectrum and penalty in a zone round, and is ignored in a classic one', async () => {
+    const [za, zb, zc] = await room('r3z', 'tham', 'vega', 'orion')
+    await startGame([za, zb, zc] as Socket[], 'zone')
+    const penalty = next(zc as Socket, 'penalty')
+    const spectrum = until<{ heights: number[] }>(zb as Socket, 'spectrum', ({ heights }) => heights[0] === 1)
+    for (let i = 0; i < 20; i++) za?.emit('locked', { board: emptyBoard(), cleared: 0 })
+    const board = emptyBoard()
+    board[19]?.fill('I')
+    za?.emit('zone:end', { board, cleared: 6 })
+    expect(await penalty).toEqual({ rows: 5 })
+    expect((await spectrum).heights).toEqual(Array(10).fill(1))
+
+    const [ca, cb] = await room('r3c', 'tham', 'vega')
+    await startGame([ca, cb] as Socket[], 'classic')
+    const quiet = silent(cb as Socket, 'penalty')
+    for (let i = 0; i < 20; i++) ca?.emit('locked', { board: emptyBoard(), cleared: 0 })
+    ca?.emit('zone:end', { board, cleared: 6 })
+    expect(await quiet).toBe(true)
+  })
+
   test('a broken lock is ignored', async () => {
     const [a, b] = await room('r4', 'tham', 'vega')
     await startGame([a, b] as Socket[])

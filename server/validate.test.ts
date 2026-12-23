@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { HEIGHT, WIDTH } from '../shared/board.ts'
-import { parseJoin, parseLocked, parseMore, parseName, parseStart } from './validate.ts'
+import { parseJoin, parseLocked, parseMore, parseName, parseStart, parseZoneEnd } from './validate.ts'
 
 const board = () => Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(null))
 
@@ -72,5 +72,23 @@ describe('parseMore', () => {
     expect(parseMore({ from: 2.5 })).toBeNull()
     expect(parseMore({ from: 1e9 })).toBeNull()
     expect(parseMore({})).toBeNull()
+  })
+})
+
+describe('parseZoneEnd', () => {
+  test('accepts up to a whole board of cleared lines', () => {
+    expect(parseZoneEnd({ board: board(), cleared: 20 })).toEqual({ board: board(), cleared: 20 })
+    expect(parseZoneEnd({ board: board(), cleared: 0 })).not.toBeNull()
+  })
+
+  test.each([
+    ['21 lines', { board: board(), cleared: 21 }],
+    ['a negative count', { board: board(), cleared: -1 }],
+    ['a fraction', { board: board(), cleared: 1.5 }],
+    ['no board', { cleared: 3 }],
+    ['a board with 19 rows', { board: board().slice(1), cleared: 3 }],
+    ['nothing', null],
+  ])('refuses %s', (_, payload) => {
+    expect(parseZoneEnd(payload)).toBeNull()
   })
 })
