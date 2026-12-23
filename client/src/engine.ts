@@ -121,15 +121,17 @@ export interface GameState {
   readonly stage: number
   readonly held: PieceType | null
   readonly holdUsed: boolean
+  readonly meter: number
+  readonly zoneLeft: number
 }
 
 export type Action =
-  | { readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick' | 'hold' }
+  | { readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick' | 'hold' | 'zone' }
   | { readonly type: 'pieces'; readonly from: number; readonly list: readonly PieceSpawn[] }
   | { readonly type: 'penalty'; readonly rows: number }
 
 export type GameEvent =
-  | { readonly type: 'move' | 'rotate' | 'lost' }
+  | { readonly type: 'move' | 'rotate' | 'lost' | 'zoneStart' }
   | { readonly type: 'locked'; readonly board: Board; readonly cleared: number }
   | { readonly type: 'needPieces'; readonly from: number }
 
@@ -170,10 +172,14 @@ export const createGame = (pieces: readonly PieceSpawn[], mode: Mode = 'classic'
     stage: 0,
     held: null,
     holdUsed: false,
+    meter: 0,
+    zoneLeft: 0,
   }).state
 
 export const STAGE_LINES = 10
 export const LAST_STAGE = 2
+export const ZONE_LINES = 8
+export const ZONE_MS = 10000
 
 const scored = (state: GameState, cleared: number): GameState => {
   if (state.mode !== 'zone' || cleared === 0) return state
@@ -181,12 +187,31 @@ const scored = (state: GameState, cleared: number): GameState => {
   return {
     ...state,
     lines,
+    meter: Math.min(1, state.meter + cleared / ZONE_LINES),
     score: state.score + 100 * cleared * cleared,
     stage: Math.min(LAST_STAGE, Math.floor(lines / STAGE_LINES)),
   }
 }
 
+const everyCell = (kind: Cell) => (row: Board[number]): boolean => row.every(cell => cell === kind)
+
+const bankRows = (board: Board): Board => {
+  const full = new Set(clearedRows(board))
+  const rest = board.filter((_, y) => !full.has(y))
+  const [banked, penalty] = [rest.filter(everyCell('banked')), rest.filter(everyCell('penalty'))]
+  const kept = rest.filter(row => !everyCell('banked')(row) && !everyCell('penalty')(row))
+  const added = Array.from({ length: full.size }, () => Array<Cell>(WIDTH).fill('banked'))
+  return [...kept, ...banked, ...added, ...penalty]
+}
+
+const bank = (state: GameState, piece: Piece): StepResult => {
+  const board = bankRows(lock(state.board, piece))
+  const result = spawnNext({ ...state, board, piece: null, holdUsed: false })
+  return { state: result.state, events: [{ type: 'locked', board, cleared: 0 }, ...result.events] }
+}
+
 const settle = (state: GameState, piece: Piece): StepResult => {
+  if (state.zoneLeft > 0) return bank(state, piece)
   if (cellsOf(piece).some(([, y]) => y < 0)) return lost(state)
   const { board: cleared, cleared: lines } = clearLines(lock(state.board, piece))
   const { board, overflow } = addPenalty(cleared, state.penalty)
@@ -227,15 +252,22 @@ const apply = (state: GameState, action: Action): StepResult => {
       return moved(state, move(board, piece, -1, 0), 'move')
     case 'right':
       return moved(state, move(board, piece, 1, 0), 'move')
-    case 'down':
-      return moved(state, move(board, piece, 0, 1), 'move')
+    case 'down': {
+      const lower = move(board, piece, 0, 1)
+      return lower === piece && state.zoneLeft > 0 ? settle(state, piece) : moved(state, lower, 'move')
+    }
     case 'rotate':
       return moved(state, rotate(board, piece), 'rotate')
     case 'hard':
       return settle(state, landing(board, piece))
     case 'hold':
       return hold(state, piece)
+    case 'zone':
+      return state.mode === 'zone' && state.meter >= 1 && state.zoneLeft === 0
+        ? { state: { ...state, zoneLeft: ZONE_MS }, events: [{ type: 'zoneStart' }] }
+        : idle(state)
     case 'tick': {
+      if (state.zoneLeft > 0) return idle(state)
       const lower = move(board, piece, 0, 1)
       return lower === piece ? settle(state, piece) : idle({ ...state, piece: lower })
     }

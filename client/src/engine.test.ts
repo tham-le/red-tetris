@@ -19,6 +19,8 @@ import {
   type GameState,
   type Piece,
   clearedRows,
+  ZONE_MS,
+  ZONE_LINES,
 } from './engine.ts'
 
 describe('piece table', () => {
@@ -454,5 +456,70 @@ describe('hold', () => {
     const { state } = step(createGame(spawns('T'), 'zone'), { type: 'hold' })
     expect(state.held).toBe('T')
     expect(state.piece).toBeNull()
+  })
+})
+
+describe('zone meter, freeze and banked lines', () => {
+  const rowsFull = (rows: number) =>
+    emptyBoard().map((row, y) => (y >= HEIGHT - rows ? row.map((_, x) => (x < 8 ? ('I' as const) : null)) : row))
+  const ready = (overrides: Partial<GameState> = {}): GameState => {
+    const game = createGame(padded('O'), 'zone')
+    return { ...game, piece: createPiece({ type: 'O', x: 8, y: 0 }), board: rowsFull(2), ...overrides }
+  }
+  const inZone = (overrides: Partial<GameState> = {}) => ready({ meter: 1, zoneLeft: ZONE_MS, ...overrides })
+
+  test('clears fill the meter, up to full', () => {
+    expect(step(ready(), { type: 'hard' }).state.meter).toBe(2 / ZONE_LINES)
+    expect(step(ready({ meter: 0.9 }), { type: 'hard' }).state.meter).toBe(1)
+  })
+
+  test('the zone starts only with a full meter, once, in zone mode', () => {
+    expect(step(ready({ meter: 0.99 }), { type: 'zone' })).toEqual({ state: ready({ meter: 0.99 }), events: [] })
+    const started = step(ready({ meter: 1 }), { type: 'zone' })
+    expect(started.state.zoneLeft).toBe(ZONE_MS)
+    expect(typesOf(started.events)).toEqual(['zoneStart'])
+    expect(step(started.state, { type: 'zone' }).events).toEqual([])
+    const classic = { ...ready({ meter: 1 }), mode: 'classic' as const }
+    expect(step(classic, { type: 'zone' }).state).toBe(classic)
+  })
+
+  test('gravity is frozen in the zone', () => {
+    const frozen = inZone({ piece: createPiece({ type: 'O', x: 4, y: 5 }) })
+    expect(step(frozen, { type: 'tick' })).toEqual({ state: frozen, events: [] })
+  })
+
+  test('down moves the piece, and locks it when it cannot move', () => {
+    const open = inZone({ piece: createPiece({ type: 'O', x: 4, y: 5 }) })
+    expect(step(open, { type: 'down' }).state.piece).toMatchObject({ y: 6 })
+    const resting = inZone({ piece: createPiece({ type: 'O', x: 4, y: 18 }), board: emptyBoard() })
+    expect(typesOf(step(resting, { type: 'down' }).events)).toContain('locked')
+  })
+
+  test('full rows are banked under the stack, not cleared', () => {
+    const { state, events } = step(inZone(), { type: 'hard' })
+    expect(state.board.slice(-2).every(row => row.every(cell => cell === 'banked'))).toBe(true)
+    expect([state.lines, state.score, state.meter]).toEqual([0, 0, 1])
+    expect(events[0]).toMatchObject({ type: 'locked', cleared: 0 })
+  })
+
+  test('rows that are not full float above the banked rows, penalty rows stay at the bottom', () => {
+    const board = rowsFull(2).map((row, y) => (y === 19 ? row.map(() => 'penalty' as const) : row))
+    const { state } = step(inZone({ board }), { type: 'hard' })
+    expect(state.board[19]?.every(cell => cell === 'penalty')).toBe(true)
+    expect(state.board[18]?.every(cell => cell === 'banked')).toBe(true)
+    expect(state.board[17]?.some(cell => cell === 'O')).toBe(true)
+    expect(state.board).toHaveLength(HEIGHT)
+  })
+
+  test('banked rows already there stay together with the new ones', () => {
+    const board = emptyBoard().map((row, y) => (y === 19 ? row.map(() => 'banked' as const) : y === 18 ? row.map((_, x) => (x < 8 ? ('I' as const) : null)) : row))
+    const { state } = step(inZone({ board }), { type: 'hard' })
+    expect(state.board.slice(-2).every(row => row.every(cell => cell === 'banked'))).toBe(true)
+  })
+
+  test('queued penalty rows wait for the end of the zone', () => {
+    const { state } = step(inZone({ penalty: 2 }), { type: 'hard' })
+    expect(state.penalty).toBe(2)
+    expect(state.board.some(row => row.includes('penalty'))).toBe(false)
   })
 })
