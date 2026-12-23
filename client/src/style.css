@@ -289,22 +289,18 @@ button:hover {
   top: 50%;
   width: 0;
   height: 0;
+  will-change: transform, opacity;
 }
 .dots i {
   position: absolute;
   border-radius: 50%;
-  will-change: transform, opacity;
 }
-.drift i {
+.drift {
   animation: drift 8s ease-in-out infinite alternate;
 }
-.drift i:nth-child(2n) {
+.drift:nth-child(2n) {
   animation-duration: 11s;
   animation-direction: alternate-reverse;
-}
-.drift i:nth-child(3n) {
-  animation-duration: 14s;
-  animation-delay: -5s;
 }
 @keyframes drift {
   from {
@@ -317,7 +313,7 @@ button:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dots i {
+  .drift {
     animation: none !important;
   }
 }

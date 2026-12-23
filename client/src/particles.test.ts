@@ -32,11 +32,11 @@ describe('shadow', () => {
 })
 
 describe('driftLayers', () => {
-  test('has 8 layers, the same ones every time for a seed', () => {
-    const layers = driftLayers(seeded(7))
-    expect(layers).toHaveLength(8)
-    expect(driftLayers(seeded(7))).toEqual(layers)
-    expect(layers[0]?.shadow.split('vmin').length).toBeGreaterThan(400)
+  test('has 4 layers on each side, the same ones every time for a seed', () => {
+    const sides = driftLayers(seeded(7))
+    expect(sides.map(layers => layers.length)).toEqual([4, 4])
+    expect(driftLayers(seeded(7))).toEqual(sides)
+    expect(sides[0]?.[0]?.shadow.split('vmin').length).toBeGreaterThan(400)
   })
 })
 

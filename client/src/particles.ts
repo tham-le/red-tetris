@@ -35,19 +35,18 @@ export interface Layer {
 const COLORS = ['#ffd98a', '#ff9d3a', '#fff3cf']
 const SIDES = [-1, 1] as const
 
-export const driftLayers = (random: Random): Layer[] => [
-  ...SIDES.flatMap(side =>
-    COLORS.map(color => ({ size: 2, color, shadow: shadow(swarm(random, side, 210), 1) })),
-  ),
-  ...SIDES.map(side => ({
-    size: 4,
-    color: '#ffc65c',
-    shadow: shadow(
-      swarm(random, side, 34).map(([x, y]): Point => [x, y, random() * 2]),
-      9,
-    ),
-  })),
-]
+export const driftLayers = (random: Random): Layer[][] =>
+  SIDES.map(side => [
+    ...COLORS.map(color => ({ size: 2, color, shadow: shadow(swarm(random, side, 210), 1) })),
+    {
+      size: 4,
+      color: '#ffc65c',
+      shadow: shadow(
+        swarm(random, side, 34).map(([x, y]): Point => [x, y, random() * 2]),
+        9,
+      ),
+    },
+  ])
 
 export const burstLayers = (random: Random, count: number, wide: number): Layer[] =>
   [0, 1, 2].map(k => ({
