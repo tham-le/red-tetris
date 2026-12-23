@@ -49,6 +49,12 @@ C holds the piece, once for each piece.
 
 Each cleared line fills one eighth of the Zone meter. When the ring says MAX, Z starts the Zone. It lasts 10 seconds. The piece stops falling, Down drops it one row and locks it when it cannot move, and full rows are not cleared. They are kept at the bottom as white rows. The Zone ends when the time is up, or when the next piece has no room. Then all the white rows clear together, as one clear of n lines. The other players get n minus 1 penalty rows, as for any other clear.
 
+## Sound
+
+The music starts with a round and stops when it ends. Three tracks play one after the other and start again from the first. The button at the top right mutes the sound, and the choice is kept in the browser. If the browser blocks sound until you interact, the music starts on the first key press or click.
+
+The music gets brighter as the stack climbs: a low pass filter opens from 2 kHz when the field is empty to 20 kHz when it is full. The sound effects are generated in the browser with Web Audio, so there are no sound files for them. Lock, clear and the Zone release wait for the next sixteenth note of the track that plays. In Zone mode, the Zone muffles the music, and stage 2 and stage 3 add a generated kick and hats on top of the track.
+
 ## How it is built
 
 The game logic is in `client/src/engine.ts`. It is a pure function, `step(state, action)`, that returns a new state and a list of events. It reads no clock. The gravity timer sends a `tick` action. A Redux thunk in `client/src/actions.ts` calls `step`, stores the state, and sends the events to the socket.
