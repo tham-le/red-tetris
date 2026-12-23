@@ -1,4 +1,7 @@
-import type { PieceSpawn, PieceType } from '../../shared/protocol.ts'
+import type { Board, PieceSpawn, PieceType } from '../../shared/protocol.ts'
+
+export const WIDTH = 10
+export const HEIGHT = 20
 
 export type Shape = readonly (readonly boolean[])[]
 export type Position = readonly [x: number, y: number]
@@ -28,3 +31,10 @@ export const cellsOf = (piece: Piece): Position[] =>
   piece.shape.flatMap((row, dy) =>
     row.flatMap((filled, dx): Position[] => (filled ? [[piece.x + dx, piece.y + dy]] : [])),
   )
+
+export const emptyBoard = (): Board => Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(null))
+
+const isFree = (board: Board, [x, y]: Position): boolean =>
+  x >= 0 && x < WIDTH && y < HEIGHT && (y < 0 || board[y]?.[x] === null)
+
+export const collides = (board: Board, piece: Piece): boolean => !cellsOf(piece).every(cell => isFree(board, cell))
