@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Board, Cell, PieceType } from '../../shared/protocol.ts'
-import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece } from './engine.ts'
+import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece, landing } from './engine.ts'
 
 describe('piece table', () => {
   test('has the seven pieces', () => {
@@ -115,5 +115,20 @@ describe('rotate', () => {
     const piece = createPiece({ type: 'I', x: 3, y: 5 })
     const tunnel = emptyBoard().map((row, y) => (y === 6 ? row : row.map((): Cell => 'penalty')))
     expect(rotate(tunnel, piece)).toBe(piece)
+  })
+})
+
+describe('landing', () => {
+  test('falls to the floor', () => {
+    expect(landing(emptyBoard(), square(4, 0))).toMatchObject({ x: 4, y: HEIGHT - 2 })
+  })
+
+  test('stops on the stack', () => {
+    expect(landing(withCell(5, 12, 'I'), square(4, 0))).toMatchObject({ y: 10 })
+  })
+
+  test('returns the same piece when it already rests', () => {
+    const resting = landing(emptyBoard(), square(4, 0))
+    expect(landing(emptyBoard(), resting)).toBe(resting)
   })
 })

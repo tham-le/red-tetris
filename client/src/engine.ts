@@ -75,3 +75,8 @@ export const rotate = (board: Board, piece: Piece): Piece => {
   const kicks = (piece.type === 'I' ? I_KICKS : KICKS)[piece.rotation]
   return kicks.map(([dx, dy]) => shifted(turned(piece), dx, dy)).find(next => !collides(board, next)) ?? piece
 }
+
+export const landing = (board: Board, piece: Piece): Piece => {
+  const next = move(board, piece, 0, 1)
+  return next === piece ? piece : landing(board, next)
+}
