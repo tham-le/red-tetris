@@ -40,14 +40,22 @@ h2,
 p {
   margin: 0;
 }
-form,
 label {
   display: grid;
   gap: 6px;
 }
-form {
-  width: min(100%, 300px);
+.home,
+.lobby {
+  display: grid;
   gap: 18px;
+  width: min(100%, 320px);
+  justify-items: center;
+  margin: 8vh auto 0;
+  text-align: center;
+}
+.home label {
+  width: 100%;
+  text-align: left;
 }
 input,
 button {
@@ -57,21 +65,52 @@ button {
   text-shadow: inherit;
 }
 input {
-  padding: 0 12px;
-  background: #0009;
+  padding: 0 4px;
+  font-size: 20px;
+  background: #0006;
   border: 0;
   border-bottom: 2px solid #fff9;
 }
 button {
-  justify-self: start;
-  padding: 0 24px;
-  background: #b3121f;
+  padding: 0 11px;
+  font-weight: 800;
+  background: none;
   border: 0;
+  border-bottom: 2px solid var(--a);
   cursor: pointer;
+}
+button:hover {
+  border-color: var(--w);
 }
 :is(input, button):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+.lobby h3,
+.lobby ul {
+  margin: 0;
+}
+.lobby ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+  font-size: 22px;
+}
+.lobby small {
+  color: var(--a);
+  font-size: 14px;
+}
+.result {
+  margin: 8vh 0 0;
+  font-size: clamp(36px, 7vw, 52px);
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 0 5px #000, 0 0 26px var(--g);
+}
+.result + .lobby {
+  margin-top: 24px;
 }
 
 .game {

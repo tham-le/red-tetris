@@ -6,7 +6,7 @@ export const Lobby = ({ me }: { me: string }) => {
   const state = useAppSelector(store => store.room.state)
   if (state === null) return null
   return (
-    <section aria-label="Lobby">
+    <section aria-label="Lobby" className="lobby">
       <h3>Players</h3>
       <ul>
         {state.players.map(name => (

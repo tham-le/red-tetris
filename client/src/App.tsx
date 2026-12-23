@@ -19,7 +19,7 @@ const Home = () => {
     }
   }
   return (
-    <form onSubmit={join}>
+    <form className="home" onSubmit={join}>
       <label>
         Room
         <input name="room" required pattern={NAME_PATTERN} maxLength={20} autoComplete="off" />
