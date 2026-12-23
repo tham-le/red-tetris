@@ -1,6 +1,26 @@
 import { describe, expect, test } from 'vitest'
-import type { Board, Cell, PieceType } from '../../shared/protocol.ts'
-import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece, landing, lock, clearLines, addPenalty } from './engine.ts'
+import type { Board, Cell, PieceSpawn, PieceType } from '../../shared/protocol.ts'
+import {
+  HEIGHT,
+  SHAPES,
+  WIDTH,
+  addPenalty,
+  cellsOf,
+  clearLines,
+  collides,
+  createGame,
+  createPiece,
+  emptyBoard,
+  landing,
+  lock,
+  move,
+  rotate,
+  step,
+  type Action,
+  type GameEvent,
+  type GameState,
+  type Piece,
+} from './engine.ts'
 
 describe('piece table', () => {
   test('has the seven pieces', () => {
@@ -209,5 +229,85 @@ describe('addPenalty', () => {
     const { board } = addPenalty(bottom('IIIIIIIIII'), 2)
     expect(clearLines(board)).toMatchObject({ cleared: 1 })
     expect(clearLines(addPenalty(emptyBoard(), 3).board).cleared).toBe(0)
+  })
+})
+
+const spawns = (...types: PieceType[]): PieceSpawn[] => types.map(type => ({ type, x: type === 'O' ? 4 : 3, y: 0 }))
+const idle = (state: GameState) => ({ state, events: [] as readonly GameEvent[] })
+const run = (state: GameState, ...types: Action['type'][]) => types.reduce((from, type) => step(from.state, { type }), idle(state))
+const typesOf = (events: readonly GameEvent[]) => events.map(event => event.type)
+
+describe('createGame', () => {
+  test('starts on an empty board with the first piece', () => {
+    const state = createGame(spawns('T', 'O'))
+    expect(state).toMatchObject({ board: emptyBoard(), status: 'playing', next: 1 })
+    expect(state.piece).toMatchObject({ type: 'T', x: 3, y: 0 })
+  })
+
+  test('waits without a piece when the list is empty', () => {
+    expect(createGame([]).piece).toBeNull()
+  })
+})
+
+describe('step', () => {
+  test('moves and rotates the piece, with an event for the sound', () => {
+    const start = createGame(spawns('T'))
+    expect(run(start, 'left').state.piece).toMatchObject({ x: 2 })
+    expect(run(start, 'right', 'right').state.piece).toMatchObject({ x: 5 })
+    expect(run(start, 'down').state.piece).toMatchObject({ y: 1 })
+    expect(run(start, 'rotate').state.piece).toMatchObject({ rotation: 1 })
+    expect(typesOf(run(start, 'left').events)).toEqual(['move'])
+    expect(typesOf(run(start, 'rotate').events)).toEqual(['rotate'])
+  })
+
+  test('answers a blocked move with the same state and no event', () => {
+    const atWall = run(createGame(spawns('O')), 'left', 'left', 'left', 'left', 'left').state
+    expect(atWall.piece).toMatchObject({ x: 0 })
+    expect(step(atWall, { type: 'left' })).toEqual({ state: atWall, events: [] })
+  })
+
+  test('falls one row a tick and locks on the tick after touching down', () => {
+    const start = createGame(spawns('O', 'I'))
+    const touching = Array.from({ length: 18 }, () => 'tick' as const)
+    const resting = run(start, ...touching).state
+    expect(resting.piece).toMatchObject({ type: 'O', y: HEIGHT - 2 })
+    expect(resting.board).toEqual(emptyBoard())
+    const locked = step(resting, { type: 'tick' })
+    expect(typesOf(locked.events)).toEqual(['locked'])
+    expect(locked.state.board.flat().filter(c => c === 'O')).toHaveLength(4)
+    expect(locked.state.piece).toMatchObject({ type: 'I', y: 0 })
+  })
+
+  test('lets the player slide off a ledge before the lock', () => {
+    const ledge = { ...createGame(spawns('O')), board: bottom('.....OOOOO') }
+    const resting = run(ledge, ...Array.from({ length: 17 }, () => 'tick' as const), 'left', 'left', 'left', 'left').state
+    expect(run(resting, 'tick').state.piece).toMatchObject({ y: HEIGHT - 2 })
+  })
+
+  test('hard drop locks at once and reports the cleared lines', () => {
+    const gap = { ...createGame(spawns('O', 'T')), board: bottom('IIIIIIII..', 'IIIIIIII..') }
+    const result = run(gap, 'right', 'right', 'right', 'right', 'hard')
+    expect(result.events).toEqual([{ type: 'locked', board: emptyBoard(), cleared: 2 }])
+    expect(result.state.piece).toMatchObject({ type: 'T' })
+  })
+
+  test('loses when the next piece has no room', () => {
+    const start = createGame(spawns('O', 'O'))
+    const result = run({ ...start, board: withCell(4, 1, 'I') }, 'left', 'left', 'hard')
+    expect(result.state).toMatchObject({ status: 'lost', piece: null })
+    expect(typesOf(result.events)).toEqual(['locked', 'lost'])
+  })
+
+  test('loses when a piece locks above the board', () => {
+    const start = createGame(spawns('O'))
+    const high = { ...start, board: withCell(4, 1, 'I'), piece: createPiece({ type: 'O', x: 4, y: -1 }) }
+    const result = run(high, 'tick')
+    expect(result.state.status).toBe('lost')
+    expect(typesOf(result.events)).toEqual(['lost'])
+  })
+
+  test('ignores every action once lost', () => {
+    const over = run({ ...createGame(spawns('O')), board: withCell(4, 1, 'I'), piece: createPiece({ type: 'O', x: 4, y: -1 }) }, 'tick').state
+    expect(step(over, { type: 'hard' })).toEqual({ state: over, events: [] })
   })
 })

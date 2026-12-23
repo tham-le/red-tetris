@@ -104,3 +104,73 @@ export const addPenalty = (board: Board, rows: number): { board: Board; overflow
     overflow: board.slice(0, count).some(row => row.some(cell => cell !== null)),
   }
 }
+
+export interface GameState {
+  readonly board: Board
+  readonly piece: Piece | null
+  readonly pieces: readonly PieceSpawn[]
+  readonly next: number
+  readonly status: 'playing' | 'lost'
+}
+
+export interface Action {
+  readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick'
+}
+
+export type GameEvent =
+  | { readonly type: 'move' | 'rotate' | 'lost' }
+  | { readonly type: 'locked'; readonly board: Board; readonly cleared: number }
+
+export interface StepResult {
+  readonly state: GameState
+  readonly events: readonly GameEvent[]
+}
+
+const idle = (state: GameState): StepResult => ({ state, events: [] })
+
+const lost = (state: GameState): StepResult => ({
+  state: { ...state, piece: null, status: 'lost' },
+  events: [{ type: 'lost' }],
+})
+
+const spawnNext = (state: GameState): StepResult => {
+  const spawn = state.pieces[state.next]
+  if (spawn === undefined) return idle({ ...state, piece: null })
+  const piece = createPiece(spawn)
+  const spawned = { ...state, piece, next: state.next + 1 }
+  return collides(state.board, piece) ? lost(spawned) : idle(spawned)
+}
+
+export const createGame = (pieces: readonly PieceSpawn[]): GameState =>
+  spawnNext({ board: emptyBoard(), piece: null, pieces, next: 0, status: 'playing' }).state
+
+const settle = (state: GameState, piece: Piece): StepResult => {
+  if (cellsOf(piece).some(([, y]) => y < 0)) return lost(state)
+  const { board, cleared } = clearLines(lock(state.board, piece))
+  const spawned = spawnNext({ ...state, board, piece: null })
+  return { state: spawned.state, events: [{ type: 'locked', board, cleared }, ...spawned.events] }
+}
+
+const moved = (state: GameState, next: Piece, type: 'move' | 'rotate'): StepResult =>
+  next === state.piece ? idle(state) : { state: { ...state, piece: next }, events: [{ type }] }
+
+export const step = (state: GameState, action: Action): StepResult => {
+  const { board, piece } = state
+  if (state.status === 'lost' || piece === null) return idle(state)
+  switch (action.type) {
+    case 'left':
+      return moved(state, move(board, piece, -1, 0), 'move')
+    case 'right':
+      return moved(state, move(board, piece, 1, 0), 'move')
+    case 'down':
+      return moved(state, move(board, piece, 0, 1), 'move')
+    case 'rotate':
+      return moved(state, rotate(board, piece), 'rotate')
+    case 'hard':
+      return settle(state, landing(board, piece))
+    case 'tick': {
+      const lower = move(board, piece, 0, 1)
+      return lower === piece ? settle(state, piece) : idle({ ...state, piece: lower })
+    }
+  }
+}
