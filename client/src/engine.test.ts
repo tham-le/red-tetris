@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Board, Cell } from '../../shared/protocol.ts'
-import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard } from './engine.ts'
+import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move } from './engine.ts'
 
 describe('piece table', () => {
   test('has the seven pieces', () => {
@@ -63,5 +63,20 @@ describe('collides', () => {
     const vertical = { ...createPiece({ type: 'I', x: -2, y: 5 }), shape: SHAPES.I.map(() => [false, false, true, false]) }
     expect(collides(emptyBoard(), vertical)).toBe(false)
     expect(collides(emptyBoard(), { ...vertical, x: -3 })).toBe(true)
+  })
+})
+
+describe('move', () => {
+  test('shifts the piece and leaves the first one unchanged', () => {
+    const piece = square(4, 4)
+    expect(move(emptyBoard(), piece, -1, 0)).toMatchObject({ x: 3, y: 4 })
+    expect(move(emptyBoard(), piece, 0, 1)).toMatchObject({ x: 4, y: 5 })
+    expect(piece).toMatchObject({ x: 4, y: 4 })
+  })
+
+  test('returns the same piece when the way is blocked', () => {
+    const piece = square(0, 4)
+    expect(move(emptyBoard(), piece, -1, 0)).toBe(piece)
+    expect(move(withCell(2, 4, 'I'), piece, 1, 0)).toBe(piece)
   })
 })
