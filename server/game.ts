@@ -1,9 +1,16 @@
-import type { Mode, PieceSpawn, RoomState } from '../shared/protocol.ts'
+import type { Board, Mode, PieceSpawn, RoomState } from '../shared/protocol.ts'
 import { PieceSequence } from './piece.ts'
 import { Player } from './player.ts'
 
 export const MAX_PLAYERS = 8
 export const START_PIECES = 14
+
+export interface LockResult {
+  readonly name: string
+  readonly heights: number[]
+  readonly rows: number
+  readonly victims: string[]
+}
 
 export type Refusal = { readonly ok: false; readonly reason: string }
 
@@ -65,6 +72,23 @@ export class Game {
     this.roundSize = this.players.size
     this.status = 'playing'
     return { ok: true, pieces: this.sequence.slice(0, START_PIECES) }
+  }
+
+  locked(id: string, board: Board, cleared: number, now: number): LockResult | null {
+    const player = this.players.get(id)
+    if (this.status !== 'playing' || !player?.alive || !player.accept(board, cleared, now)) return null
+    const rows = Math.max(0, cleared - 1)
+    const others = [...this.players.values()].filter(other => other.alive && other.id !== id)
+    return { name: player.name, heights: player.heights, rows, victims: rows > 0 ? others.map(other => other.id) : [] }
+  }
+
+  more(id: string, from: number): PieceSpawn[] | null {
+    const player = this.players.get(id)
+    if (this.status !== 'playing' || !player?.alive || from !== player.served) return null
+    const count = Math.min(START_PIECES, player.allowance())
+    if (count === 0) return null
+    player.served += count
+    return this.sequence.slice(from, from + count)
   }
 
   lost(id: string): void {

@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest'
+import { HEIGHT, WIDTH } from '../shared/board.ts'
+import type { Board } from '../shared/protocol.ts'
 import { Game, MAX_PLAYERS, START_PIECES } from './game.ts'
 
 const roomOf = (...names: string[]) => {
@@ -110,5 +112,78 @@ describe('Game rounds', () => {
     game.lost('s5')
     game.lost('s1')
     expect(game).toMatchObject({ status: 'over', winner: 'tham' })
+  })
+})
+
+const stack = (height: number): Board =>
+  Array.from({ length: HEIGHT }, (_, y) => Array(WIDTH).fill(y >= HEIGHT - height ? 'I' : null))
+
+const playing = (...names: string[]) => {
+  const game = roomOf(...names)
+  game.start('s0', 'classic')
+  return game
+}
+
+const warm = (game: Game, id: string, count: number) => {
+  for (let i = 0; i < count; i++) game.locked(id, stack(1), 0, i * 100)
+}
+
+describe('Game locks', () => {
+  test('sends the spectrum and n - 1 penalty rows to every other player still in', () => {
+    const game = playing('tham', 'vega', 'orion', 'lyra')
+    game.lost('s3')
+    warm(game, 's0', 10)
+    const result = game.locked('s0', stack(2), 3, 5000)
+    expect(result).toEqual({ name: 'tham', heights: Array(WIDTH).fill(2), rows: 2, victims: ['s1', 's2'] })
+  })
+
+  test.each([0, 1])('%s cleared lines send nothing', cleared => {
+    const game = playing('tham', 'vega')
+    warm(game, 's0', 3)
+    expect(game.locked('s0', stack(1), cleared, 5000)).toMatchObject({ rows: 0, victims: [] })
+  })
+
+  test('refuses a lock from a player who is out, outside a game, or unknown', () => {
+    const lobby = roomOf('tham', 'vega')
+    expect(lobby.locked('s0', stack(1), 0, 0)).toBeNull()
+    const game = playing('tham', 'vega', 'orion')
+    game.lost('s1')
+    expect(game.locked('s1', stack(1), 0, 0)).toBeNull()
+    expect(game.locked('nobody', stack(1), 0, 0)).toBeNull()
+  })
+
+  test('refuses a lock that claims impossible lines', () => {
+    expect(playing('tham', 'vega').locked('s0', stack(0), 4, 0)).toBeNull()
+  })
+})
+
+describe('Game pieces on request', () => {
+  test('continues the shared sequence from where the player is', () => {
+    let seed = 1
+    const game = new Game('nebula', () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+    game.join('s0', 'tham')
+    game.join('s1', 'vega')
+    const start = game.start('s0', 'classic')
+    const more = game.more('s1', START_PIECES)
+    expect(more).toHaveLength(START_PIECES)
+    expect(game.more('s0', START_PIECES)).toEqual(more)
+    expect(start.ok && start.pieces.map(p => p.type)).not.toEqual(more?.map(p => p.type))
+  })
+
+  test('refuses a wrong start index, and a player who is out or unknown', () => {
+    const game = playing('tham', 'vega', 'orion')
+    expect(game.more('s0', 3)).toBeNull()
+    game.lost('s1')
+    expect(game.more('s1', START_PIECES)).toBeNull()
+    expect(game.more('nobody', START_PIECES)).toBeNull()
+    expect(roomOf('tham').more('s0', 0)).toBeNull()
+  })
+
+  test('stops handing out pieces to a player who does not lock any', () => {
+    const game = playing('tham')
+    expect(game.more('s0', 14)).toHaveLength(14)
+    expect(game.more('s0', 28)).toBeNull()
+    game.locked('s0', stack(1), 0, 0)
+    expect(game.more('s0', 28)).toHaveLength(1)
   })
 })
