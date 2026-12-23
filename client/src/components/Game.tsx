@@ -16,7 +16,7 @@ export const Game = ({ me }: { me: string }) => {
   const game = useAppSelector(state => state.game.state)
   const next = game?.pieces[game.next]
   return (
-    <section aria-label="Game" className="game" data-zone={game !== null && game.zoneLeft > 0 ? 1 : 0}>
+    <section aria-label="Game" className="game" data-zone={game !== null && game.zoneLeft > 0 ? 1 : 0} data-stage={game?.stage ?? 0}>
       <aside className="side left">
         <Stats />
         <ZoneRing />

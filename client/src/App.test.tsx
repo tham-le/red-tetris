@@ -404,3 +404,26 @@ describe('zone ring and count', () => {
     expect(container.querySelector('.sky')?.className).toBe('sky')
   })
 })
+
+describe('stage scenes', () => {
+  const start = (lines: number) => {
+    const view = show('/nebula/tham')
+    act(() => view.socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'playing' }))
+    act(() => view.socket.receive('game:start', { mode: 'zone', pieces: Array.from({ length: 14 }, () => ({ type: 'O', x: 4, y: 0 })) }))
+    const state = view.store.getState().game.state as GameState
+    act(() => void view.store.dispatch(gameChanged({ ...state, stage: lines })))
+    return view
+  }
+
+  test('the sky and the well follow the stage', () => {
+    const { container } = start(2)
+    expect(container.querySelector('.sky')?.getAttribute('data-stage')).toBe('2')
+    expect(container.querySelector('.game')?.getAttribute('data-stage')).toBe('2')
+    expect(container.querySelectorAll('.sky .scene')).toHaveLength(3)
+  })
+
+  test('start on the first stage, also on the home page', () => {
+    const { container } = show('/')
+    expect(container.querySelector('.sky')?.getAttribute('data-stage')).toBe('0')
+  })
+})

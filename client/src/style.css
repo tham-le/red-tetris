@@ -13,7 +13,7 @@ body {
   color: #fff;
   font: 600 18px/1.4 system-ui, sans-serif;
   text-shadow: 0 0 3px #000, 0 1px 5px #000;
-  background: linear-gradient(#000, transparent 45%), #000 url('/scenes/orbit/back.webp') bottom / cover no-repeat fixed;
+  background: #000;
 }
 main {
   min-height: 100dvh;
@@ -435,3 +435,52 @@ button:hover {
 .sky.frozen .drift {
   animation-play-state: paused;
 }
+
+.scene {
+  position: absolute;
+  inset: -2%;
+  opacity: 0;
+  visibility: hidden;
+  background: center / cover;
+  transition: opacity 1.4s, visibility 0s 1.4s;
+}
+.s0 {
+  background-image: linear-gradient(#000, transparent 45%), url('/scenes/orbit/back.webp');
+  background-position: center, bottom;
+}
+.s1 {
+  background-image: url('/scenes/ember/back.webp');
+}
+.s2 {
+  background-image: url('/scenes/nebula/back.webp');
+}
+.sky[data-stage='0'] .s0,
+.sky[data-stage='1'] .s1,
+.sky[data-stage='2'] .s2 {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1.4s;
+}
+.game[data-stage='1'] {
+  --a: #ff7a45;
+  --w: #ffe8d6;
+  --g: #ff4a1a;
+}
+.game[data-stage='2'] {
+  --a: #ffd76a;
+  --w: #fffbe6;
+  --g: #ffc23a;
+}
+.game[data-stage='2'] .cell:is(.I, .O, .T, .S, .Z, .J, .L) {
+  border: 2px solid #08080a;
+  border-radius: 22%;
+  background: radial-gradient(circle, #fff 0 9%, #fff8 20%, transparent 34%), linear-gradient(135deg, #fff9, transparent 45%), var(--n);
+  box-shadow: none;
+}
+.cell.I { --n: #8cf3ff }
+.cell.O { --n: #ffe14d }
+.cell.T { --n: #fff3d0 }
+.cell.S { --n: #efe88a }
+.cell.Z { --n: #ff7f9f }
+.cell.J { --n: #2cc8f5 }
+.cell.L { --n: #ffc070 }
