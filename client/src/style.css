@@ -125,3 +125,10 @@ button {
 .opponents .out {
   opacity: 0.4;
 }
+
+.incoming {
+  display: grid;
+  grid-auto-rows: var(--cell);
+  width: calc(var(--cell) / 2);
+  align-self: flex-end;
+}

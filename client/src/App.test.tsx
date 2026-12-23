@@ -242,3 +242,34 @@ describe('opponents', () => {
     expect(screen.queryByRole('list', { name: 'Opponents' })).toBeNull()
   })
 })
+
+describe('penalty rows', () => {
+  const start = () => {
+    const view = show('/nebula/tham')
+    act(() => view.socket.receive('room', { players: ['tham', 'vega'], host: 'tham', out: [], status: 'playing' }))
+    act(() => view.socket.receive('game:start', { mode: 'classic', pieces: Array.from({ length: 14 }, () => ({ type: 'O', x: 4, y: 0 })) }))
+    return view
+  }
+
+  test('shows no incoming rows at first', () => {
+    start()
+    expect(screen.getByRole('img', { name: 'Incoming penalty rows: 0' })).toBeTruthy()
+  })
+
+  test('shows the rows the server sends, then puts them under the pile after the next lock', () => {
+    const { socket, container } = start()
+    act(() => socket.receive('penalty', { rows: 2 }))
+    expect(screen.getByRole('img', { name: 'Incoming penalty rows: 2' }).children).toHaveLength(2)
+    expect(container.querySelectorAll('.field .cell.penalty')).toHaveLength(0)
+    fireEvent.keyDown(window, { key: ' ' })
+    expect(screen.getByRole('img', { name: 'Incoming penalty rows: 0' }).children).toHaveLength(0)
+    expect(container.querySelectorAll('.field .cell.penalty')).toHaveLength(20)
+  })
+
+  test('rows add up while waiting', () => {
+    const { socket } = start()
+    act(() => socket.receive('penalty', { rows: 1 }))
+    act(() => socket.receive('penalty', { rows: 3 }))
+    expect(screen.getByRole('img', { name: 'Incoming penalty rows: 4' })).toBeTruthy()
+  })
+})

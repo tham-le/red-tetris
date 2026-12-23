@@ -1,6 +1,7 @@
 import { useGravity, useKeys } from '../hooks.ts'
 import { useAppSelector } from '../store.ts'
 import { Field } from './Field.tsx'
+import { Incoming } from './Incoming.tsx'
 import { Opponents } from './Opponents.tsx'
 import { Preview } from './Preview.tsx'
 
@@ -12,6 +13,7 @@ export const Game = ({ me }: { me: string }) => {
   return (
     <section aria-label="Game" className="game">
       <Field />
+      <Incoming />
       <aside>
         {next !== undefined && <Preview type={next.type} />}
         {game?.status === 'lost' && <p role="status">You are out. The others are still playing.</p>}
