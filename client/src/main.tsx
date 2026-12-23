@@ -7,8 +7,9 @@ import { bindSocket } from './socket.ts'
 import { createStore } from './store.ts'
 import './style.css'
 
-const store = createStore()
-bindSocket(io(), store)
+const socket = io({ autoConnect: false })
+const store = createStore(socket)
+bindSocket(socket, store)
 
 createRoot(document.getElementById('root')!).render(
   <Provider store={store}>

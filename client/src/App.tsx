@@ -1,25 +1,28 @@
-import type { SubmitEvent } from 'react'
-import { useSelector } from 'react-redux'
-import { Route, Routes, useNavigate, useParams } from 'react-router'
-import type { RootState } from './store.ts'
+import { useEffect, type SubmitEvent } from 'react'
+import { Link, Route, Routes, useNavigate, useParams } from 'react-router'
+import { isName, NAME_PATTERN } from '../../shared/names.ts'
+import { joinRoom } from './actions.ts'
+import { useAppDispatch, useAppSelector } from './store.ts'
 
 const Home = () => {
   const navigate = useNavigate()
   const join = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const [room, player] = ['room', 'player'].map(key => encodeURIComponent(String(form.get(key)).trim()))
-    if (room && player) navigate(`/${room}/${player}`)
+    const [room, player] = ['room', 'player'].map(key => String(form.get(key)).trim())
+    if (room && player && isName(room) && isName(player)) {
+      navigate(`/${encodeURIComponent(room)}/${encodeURIComponent(player)}`)
+    }
   }
   return (
     <form onSubmit={join}>
       <label>
         Room
-        <input name="room" required maxLength={20} autoComplete="off" />
+        <input name="room" required pattern={NAME_PATTERN} maxLength={20} autoComplete="off" />
       </label>
       <label>
         Player name
-        <input name="player" required maxLength={20} autoComplete="nickname" />
+        <input name="player" required pattern={NAME_PATTERN} maxLength={20} autoComplete="nickname" />
       </label>
       <button>Join</button>
     </form>
@@ -27,13 +30,22 @@ const Home = () => {
 }
 
 const Room = () => {
-  const { room, player } = useParams()
-  const connection = useSelector((state: RootState) => state.connection)
+  const { room = '', player = '' } = useParams()
+  const dispatch = useAppDispatch()
+  const connection = useAppSelector(state => state.connection)
+  const error = useAppSelector(state => state.room.error)
+  useEffect(() => dispatch(joinRoom(room, player)), [dispatch, room, player])
   return (
     <section>
       <h2>{room}</h2>
       <p>{player}</p>
-      <p role="status">{connection}</p>
+      {error === null ? (
+        <p role="status">{connection}</p>
+      ) : (
+        <p role="alert">
+          {error} <Link to="/">Back</Link>
+        </p>
+      )}
     </section>
   )
 }

@@ -1,7 +1,7 @@
 import { HEIGHT, WIDTH } from '../shared/board.ts'
+import { isName } from '../shared/names.ts'
 import type { Board, Mode } from '../shared/protocol.ts'
 
-const NAME = /^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,19}$/u
 const CELLS = new Set<unknown>(['I', 'O', 'T', 'S', 'Z', 'J', 'L', 'penalty', 'banked', null])
 const MODES = new Set<unknown>(['classic', 'zone'])
 const MAX_LINES_PER_LOCK = 4
@@ -14,7 +14,7 @@ const isCount = (value: unknown, max: number): value is number =>
 
 export const parseName = (value: unknown): string | null => {
   const name = typeof value === 'string' ? value.trim() : ''
-  return NAME.test(name) ? name : null
+  return isName(name) ? name : null
 }
 
 const isBoard = (value: unknown): value is Board =>
