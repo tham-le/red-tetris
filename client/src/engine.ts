@@ -1,4 +1,4 @@
-import type { Board, PieceSpawn, PieceType } from '../../shared/protocol.ts'
+import type { Board, Cell, PieceSpawn, PieceType } from '../../shared/protocol.ts'
 
 export const WIDTH = 10
 export const HEIGHT = 20
@@ -94,4 +94,13 @@ export const clearLines = (board: Board): { board: Board; cleared: number } => {
   const kept = board.filter(row => !isClearable(row))
   const cleared = board.length - kept.length
   return { board: [...emptyRows(cleared), ...kept], cleared }
+}
+
+export const addPenalty = (board: Board, rows: number): { board: Board; overflow: boolean } => {
+  const count = Math.min(rows, HEIGHT)
+  const penalty: Board = Array.from({ length: count }, () => Array<Cell>(WIDTH).fill('penalty'))
+  return {
+    board: [...board.slice(count), ...penalty],
+    overflow: board.slice(0, count).some(row => row.some(cell => cell !== null)),
+  }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Board, Cell, PieceType } from '../../shared/protocol.ts'
-import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece, landing, lock, clearLines } from './engine.ts'
+import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece, landing, lock, clearLines, addPenalty } from './engine.ts'
 
 describe('piece table', () => {
   test('has the seven pieces', () => {
@@ -178,5 +178,36 @@ describe('clearLines', () => {
   test('never clears penalty or banked rows', () => {
     const board = bottom('BBBBBBBBBB', 'IIIIIIIIII', '##########')
     expect(clearLines(board).board).toEqual(bottom('BBBBBBBBBB', '##########'))
+  })
+})
+
+describe('addPenalty', () => {
+  test('raises the stack and adds full penalty rows at the bottom', () => {
+    const result = addPenalty(bottom('T.........', 'IIII.IIIII'), 2)
+    expect(result.board).toEqual(bottom('T.........', 'IIII.IIIII', '##########', '##########'))
+    expect(result.overflow).toBe(false)
+  })
+
+  test('adds nothing for zero rows', () => {
+    const board = bottom('T.........')
+    expect(addPenalty(board, 0)).toEqual({ board, overflow: false })
+  })
+
+  test('reports overflow when blocks are pushed out of the top', () => {
+    const board = emptyBoard().map((row, y) => (y === 1 ? row.map((): Cell => 'I') : row))
+    expect(addPenalty(board, 1).overflow).toBe(false)
+    expect(addPenalty(board, 2).overflow).toBe(true)
+  })
+
+  test('keeps the board height and stops at a full board of penalty rows', () => {
+    const result = addPenalty(emptyBoard(), 99)
+    expect(result.board).toHaveLength(HEIGHT)
+    expect(result.board.every(row => row.every(c => c === 'penalty'))).toBe(true)
+  })
+
+  test('penalty rows survive line clearing', () => {
+    const { board } = addPenalty(bottom('IIIIIIIIII'), 2)
+    expect(clearLines(board)).toMatchObject({ cleared: 1 })
+    expect(clearLines(addPenalty(emptyBoard(), 3).board).cleared).toBe(0)
   })
 })
