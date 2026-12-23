@@ -23,15 +23,21 @@ const connection = createSlice({
 interface Room {
   state: RoomState | null
   error: string | null
+  winner: string | null
 }
 
 const room = createSlice({
   name: 'room',
-  initialState: { state: null, error: null } as Room,
+  initialState: { state: null, error: null, winner: null } as Room,
   reducers: {
-    roomUpdated: (_, action: PayloadAction<RoomState>) => ({ state: action.payload, error: null }),
-    joinFailed: (_, action: PayloadAction<string>) => ({ state: null, error: action.payload }),
-    roomLeft: () => ({ state: null, error: null }),
+    roomUpdated: (room, action: PayloadAction<RoomState>) => ({
+      state: action.payload,
+      error: null,
+      winner: action.payload.status === 'over' ? room.winner : null,
+    }),
+    joinFailed: (_, action: PayloadAction<string>) => ({ state: null, error: action.payload, winner: null }),
+    roomLeft: () => ({ state: null, error: null, winner: null }),
+    gameOver: (room, action: PayloadAction<string | null>) => ({ ...room, winner: action.payload }),
   },
 })
 
@@ -51,7 +57,7 @@ const game = createSlice({
 })
 
 export const { connectionChanged } = connection.actions
-export const { roomUpdated, joinFailed, roomLeft } = room.actions
+export const { roomUpdated, joinFailed, roomLeft, gameOver } = room.actions
 export const { gameChanged } = game.actions
 
 export const createStore = (socket: GameSocket) =>

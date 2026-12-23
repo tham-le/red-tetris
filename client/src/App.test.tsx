@@ -86,7 +86,7 @@ describe('room page', () => {
     const { socket, store } = show('/nebula/tham')
     const state = { players: ['tham'], host: 'tham', out: [], status: 'lobby' }
     act(() => socket.receive('room', state))
-    expect(store.getState().room).toEqual({ state, error: null })
+    expect(store.getState().room).toEqual({ state, error: null, winner: null })
   })
 
   test('leaving the page disconnects and forgets the room', () => {
@@ -142,5 +142,54 @@ describe('game screen', () => {
     expect(container.querySelectorAll('.cell')).toHaveLength(200)
     expect(container.querySelectorAll('.cell.T')).toHaveLength(4)
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+  })
+})
+
+describe('next piece, result and restart', () => {
+  const room = (status: string) => ({ players: ['tham', 'vega'], host: 'tham', out: [], status })
+  const pieces = [{ type: 'O', x: 4, y: 0 }, { type: 'T', x: 3, y: 0 }]
+
+  test('shows the next piece', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', room('playing')))
+    act(() => socket.receive('game:start', { mode: 'classic', pieces }))
+    expect(screen.getByRole('img', { name: 'Next piece T' })).toBeTruthy()
+  })
+
+  test('says when this player is out while the others play', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', room('playing')))
+    act(() => socket.receive('game:start', { mode: 'classic', pieces: [pieces[0]] }))
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(window, { key: ' ' })
+    act(() => socket.receive('pieces', { from: 1, list: Array.from({ length: 12 }, () => pieces[0]) }))
+    for (let i = 0; i < 12; i++) fireEvent.keyDown(window, { key: ' ' })
+    expect(screen.getByText(/You are out/)).toBeTruthy()
+    expect(socket.sent.some(([name]) => name === 'lost')).toBe(true)
+  })
+
+  test.each([
+    ['tham', 'You win'],
+    ['vega', 'vega wins'],
+    [null, 'Game over'],
+  ])('shows the result when the winner is %s', (winner, text) => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', room('playing')))
+    act(() => socket.receive('game:start', { mode: 'classic', pieces }))
+    act(() => socket.receive('room', room('over')))
+    act(() => socket.receive('game:over', { winner }))
+    expect(screen.getByRole('status').textContent).toBe(text)
+    expect(screen.queryByRole('img', { name: 'Your field' })).toBeNull()
+  })
+
+  test('the host can start another round and the result goes away', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', room('over')))
+    act(() => socket.receive('game:over', { winner: 'vega' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    expect(socket.sent).toContainEqual(['start', { mode: 'classic' }])
+    act(() => socket.receive('room', room('playing')))
+    act(() => socket.receive('game:start', { mode: 'classic', pieces }))
+    act(() => socket.receive('room', room('over')))
+    expect(screen.getByRole('status').textContent).toBe('Game over')
   })
 })

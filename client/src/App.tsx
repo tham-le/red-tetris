@@ -4,6 +4,7 @@ import { isName, NAME_PATTERN } from '../../shared/names.ts'
 import { joinRoom } from './actions.ts'
 import { Game } from './components/Game.tsx'
 import { Lobby } from './components/Lobby.tsx'
+import { Result } from './components/Result.tsx'
 import { useAppDispatch, useAppSelector } from './store.ts'
 
 const Home = () => {
@@ -50,6 +51,7 @@ const Room = () => {
       )}
       {error === null && status === null && <p role="status">{connection}</p>}
       {status === 'playing' && playing && <Game />}
+      {status === 'over' && <Result me={player.trim()} />}
       {status !== null && !(status === 'playing' && playing) && <Lobby me={player.trim()} />}
     </section>
   )
