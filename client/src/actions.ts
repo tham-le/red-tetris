@@ -1,6 +1,9 @@
 import type { Mode, PieceSpawn } from '../../shared/protocol.ts'
-import { createGame, step, type Action } from './engine.ts'
-import { connectionChanged, gameChanged, gameStarted, roomLeft, type AppThunk } from './store.ts'
+import { burstsFor } from './effects.ts'
+import { createGame, step, type Action, type GameState } from './engine.ts'
+import { burstsAdded, burstsEnded, connectionChanged, gameChanged, gameStarted, roomLeft, type AppThunk } from './store.ts'
+
+export const BURST_MS = 1700
 
 export const joinRoom =
   (room: string, name: string): AppThunk<() => void> =>
@@ -29,6 +32,16 @@ export const beginGame =
     dispatch(gameStarted(createGame(pieces)))
   }
 
+const showBursts =
+  (before: GameState, action: Action): AppThunk =>
+  (dispatch, getState) => {
+    const bursts = burstsFor(before, action)
+    const first = getState().effects.nextId
+    dispatch(burstsAdded(bursts))
+    const ids = bursts.map((_, index) => first + index)
+    setTimeout(() => dispatch(burstsEnded(ids)), BURST_MS)
+  }
+
 export const play =
   (action: Action): AppThunk =>
   (dispatch, getState, { socket }) => {
@@ -37,8 +50,10 @@ export const play =
     const { state, events } = step(current, action)
     if (state !== current) dispatch(gameChanged(state))
     for (const event of events) {
-      if (event.type === 'locked') socket.emit('locked', { board: event.board, cleared: event.cleared })
-      else if (event.type === 'needPieces') socket.emit('pieces:more', { from: event.from })
+      if (event.type === 'locked') {
+        socket.emit('locked', { board: event.board, cleared: event.cleared })
+        dispatch(showBursts(current, action))
+      } else if (event.type === 'needPieces') socket.emit('pieces:more', { from: event.from })
       else if (event.type === 'lost') socket.emit('lost')
     }
   }

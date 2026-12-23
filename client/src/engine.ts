@@ -88,6 +88,8 @@ export const lock = (board: Board, piece: Piece): Board => {
 
 const isClearable = (row: Board[number]): boolean => row.every(cell => cell !== null && cell !== 'penalty' && cell !== 'banked')
 
+export const clearedRows = (board: Board): number[] => board.flatMap((row, y) => (isClearable(row) ? [y] : []))
+
 export const clearLines = (board: Board): { board: Board; cleared: number } => {
   const kept = board.filter(row => !isClearable(row))
   const cleared = board.length - kept.length

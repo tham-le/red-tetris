@@ -48,3 +48,17 @@ export const driftLayers = (random: Random): Layer[] => [
     ),
   })),
 ]
+
+export const burstLayers = (random: Random, count: number, wide: number): Layer[] =>
+  [0, 1, 2].map(k => ({
+    size: 2 + k,
+    color: k === 1 ? '#fff' : 'currentColor',
+    shadow: shadow(
+      Array.from({ length: count }, (): Point => {
+        const angle = random() * Math.PI * 2
+        const radius = (0.3 + random() * 0.7) * wide * (1 + k * 0.35)
+        return [radius * Math.cos(angle) * 1.5, radius * Math.sin(angle) - wide * 0.2]
+      }),
+      k * 4,
+    ),
+  }))

@@ -273,3 +273,34 @@ button {
     animation: none !important;
   }
 }
+
+.burst {
+  position: absolute;
+  left: 50%;
+  color: var(--a);
+  pointer-events: none;
+}
+.burst i {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+  animation: burst 1s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+}
+@keyframes burst {
+  from {
+    opacity: 1;
+    transform: scale(0.12);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1) translateY(-5vmin);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    display: none;
+  }
+}

@@ -281,3 +281,15 @@ describe('sky', () => {
     expect(container.querySelectorAll('.sky .drift i')).toHaveLength(8)
   })
 })
+
+describe('bursts', () => {
+  test('a lock throws particles from the well', () => {
+    const { socket, container } = show('/nebula/tham')
+    act(() => socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'playing' }))
+    act(() => socket.receive('game:start', { mode: 'classic', pieces: Array.from({ length: 14 }, () => ({ type: 'O', x: 4, y: 0 })) }))
+    expect(container.querySelectorAll('.burst')).toHaveLength(0)
+    fireEvent.keyDown(window, { key: ' ' })
+    expect(container.querySelectorAll('.well .burst')).toHaveLength(1)
+    expect(container.querySelectorAll('.well .burst i')).toHaveLength(3)
+  })
+})

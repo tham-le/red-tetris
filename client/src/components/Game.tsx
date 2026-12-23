@@ -1,5 +1,6 @@
 import { useGravity, useKeys } from '../hooks.ts'
 import { useAppSelector } from '../store.ts'
+import { Bursts } from './Bursts.tsx'
 import { Field } from './Field.tsx'
 import { Incoming } from './Incoming.tsx'
 import { Opponents } from './Opponents.tsx'
@@ -20,6 +21,7 @@ export const Game = ({ me }: { me: string }) => {
         <div className="halo" />
         <Field />
         <Incoming />
+        <Bursts />
       </div>
       <aside className="side right">
         {next !== undefined && <Preview type={next.type} />}

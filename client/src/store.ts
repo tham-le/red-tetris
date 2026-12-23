@@ -62,13 +62,44 @@ const game = createSlice({
   },
 })
 
+export interface Burst {
+  id: number
+  row: number
+  count: number
+  wide: number
+}
+
+interface Effects {
+  nextId: number
+  bursts: Burst[]
+}
+
+const effects = createSlice({
+  name: 'effects',
+  initialState: { nextId: 0, bursts: [] } as Effects,
+  reducers: {
+    burstsAdded: (state, action: PayloadAction<Omit<Burst, 'id'>[]>) => ({
+      nextId: state.nextId + action.payload.length,
+      bursts: [...state.bursts, ...action.payload.map((burst, index) => ({ ...burst, id: state.nextId + index }))],
+    }),
+    burstsEnded: (state, action: PayloadAction<number[]>) => ({
+      ...state,
+      bursts: state.bursts.filter(burst => !action.payload.includes(burst.id)),
+    }),
+  },
+  extraReducers: builder => {
+    builder.addCase(roomLeft, state => ({ ...state, bursts: [] }))
+  },
+})
+
 export const { connectionChanged } = connection.actions
 export const { roomUpdated, joinFailed, roomLeft, gameOver } = room.actions
 export const { gameStarted, gameChanged, spectrumChanged } = game.actions
+export const { burstsAdded, burstsEnded } = effects.actions
 
 export const createStore = (socket: GameSocket) =>
   configureStore({
-    reducer: { connection: connection.reducer, room: room.reducer, game: game.reducer },
+    reducer: { connection: connection.reducer, room: room.reducer, game: game.reducer, effects: effects.reducer },
     middleware: getDefault => getDefault({ thunk: { extraArgument: { socket } } }),
   })
 

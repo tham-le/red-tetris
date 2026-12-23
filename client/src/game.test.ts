@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import type { PieceSpawn, PieceType } from '../../shared/protocol.ts'
-import { beginGame, play } from './actions.ts'
+import { BURST_MS, beginGame, play } from './actions.ts'
 import { bindSocket } from './socket.ts'
 import { createStore, roomLeft } from './store.ts'
 import { asGameSocket, fakeSocket } from './testing.ts'
@@ -84,5 +84,40 @@ describe('messages from the server', () => {
     socket.receive('game:start', { mode: 'classic', pieces: plenty('J') })
     store.dispatch(roomLeft())
     expect(store.getState().game.state).toBeNull()
+  })
+})
+
+describe('bursts', () => {
+  test('a lock adds a burst that goes away after a while', () => {
+    vi.useFakeTimers()
+    const { store } = setup()
+    store.dispatch(beginGame(plenty('O')))
+    store.dispatch(play({ type: 'hard' }))
+    expect(store.getState().effects.bursts).toEqual([{ id: 0, row: 19, count: 14, wide: 9 }])
+    vi.advanceTimersByTime(BURST_MS)
+    expect(store.getState().effects.bursts).toEqual([])
+    vi.useRealTimers()
+  })
+
+  test('ids keep counting and only the burst that is over goes away', () => {
+    vi.useFakeTimers()
+    const { store } = setup()
+    store.dispatch(beginGame(plenty('O', 'O')))
+    store.dispatch(play({ type: 'hard' }))
+    vi.advanceTimersByTime(BURST_MS - 100)
+    store.dispatch(play({ type: 'hard' }))
+    vi.advanceTimersByTime(100)
+    expect(store.getState().effects.bursts.map(burst => burst.id)).toEqual([1])
+    vi.useRealTimers()
+  })
+
+  test('leaving the room clears the bursts', () => {
+    vi.useFakeTimers()
+    const { store } = setup()
+    store.dispatch(beginGame(plenty('O')))
+    store.dispatch(play({ type: 'hard' }))
+    store.dispatch(roomLeft())
+    expect(store.getState().effects.bursts).toEqual([])
+    vi.useRealTimers()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { driftLayers, seeded, shadow, swarm } from './particles.ts'
+import { burstLayers, driftLayers, seeded, shadow, swarm } from './particles.ts'
 
 describe('seeded', () => {
   test('gives the same numbers for the same seed, always in [0, 1)', () => {
@@ -37,5 +37,14 @@ describe('driftLayers', () => {
     expect(layers).toHaveLength(8)
     expect(driftLayers(seeded(7))).toEqual(layers)
     expect(layers[0]?.shadow.split('vmin').length).toBeGreaterThan(400)
+  })
+})
+
+describe('burstLayers', () => {
+  test('has 3 layers of growing size, one dot per count, around the centre', () => {
+    const layers = burstLayers(seeded(3), 20, 10)
+    expect(layers.map(layer => layer.size)).toEqual([2, 3, 4])
+    expect(layers.map(layer => layer.shadow.split(',').length)).toEqual([20, 20, 20])
+    expect(layers[1]?.color).toBe('#fff')
   })
 })

@@ -18,6 +18,7 @@ import {
   type GameEvent,
   type GameState,
   type Piece,
+  clearedRows,
 } from './engine.ts'
 
 describe('piece table', () => {
@@ -365,5 +366,13 @@ describe('penalty rows', () => {
 
   test.each([-3, 1.5, Number.NaN, 0])('ignore %s rows', rows => {
     expect(step(start, { type: 'penalty', rows }).state.penalty).toBe(0)
+  })
+})
+
+describe('clearedRows', () => {
+  test('lists the full rows, not the penalty rows, not the almost full ones', () => {
+    const board = emptyBoard().map((row, y) => (y === 17 ? row.map(() => 'penalty' as const) : y === 18 ? row.map((_, x) => (x === 0 ? null : ('T' as const))) : y >= 19 ? row.map(() => 'I' as const) : row))
+    expect(clearedRows(board)).toEqual([19])
+    expect(clearedRows(emptyBoard())).toEqual([])
   })
 })
