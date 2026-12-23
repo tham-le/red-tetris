@@ -1,66 +1,8 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import type { AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { io as connect, type Socket } from 'socket.io-client'
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
-import { createApp } from './app.ts'
+import type { Socket } from 'socket.io-client'
+import { describe, expect, test } from 'vitest'
+import { emptyBoard, next, silent, startGame, until, useServer } from './testing.ts'
 
-let app: ReturnType<typeof createApp>
-let dir: string
-let url: string
-const open: Socket[] = []
-
-beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'red-tetris-'))
-  app = createApp(dir)
-  await new Promise<void>(done => app.http.listen(0, '127.0.0.1', done))
-  url = `http://127.0.0.1:${(app.http.address() as AddressInfo).port}`
-})
-
-afterEach(() => {
-  open.splice(0).forEach(socket => socket.disconnect())
-})
-
-afterAll(async () => {
-  await app.io.close()
-  await rm(dir, { recursive: true })
-})
-
-const client = async (): Promise<Socket> => {
-  const socket = connect(url, { forceNew: true, transports: ['websocket'] })
-  open.push(socket)
-  await new Promise<void>(done => socket.once('connect', done))
-  return socket
-}
-
-const next = <T = unknown>(socket: Socket, event: string): Promise<T> =>
-  new Promise(resolve => socket.once(event, resolve))
-
-const until = <T>(socket: Socket, event: string, match: (payload: T) => boolean): Promise<T> =>
-  new Promise(resolve => {
-    const listener = (payload: T) => {
-      if (!match(payload)) return
-      socket.off(event, listener)
-      resolve(payload)
-    }
-    socket.on(event, listener)
-  })
-
-const silent = async (socket: Socket, event: string): Promise<boolean> => {
-  let heard = false
-  socket.once(event, () => (heard = true))
-  await new Promise(done => setTimeout(done, 150))
-  socket.off(event)
-  return !heard
-}
-
-const joined = async (room: string, name: string) => {
-  const socket = await client()
-  const room$ = next(socket, 'room')
-  socket.emit('join', { room, name })
-  return { socket, state: await room$ }
-}
+const { client, joined, room } = useServer()
 
 describe('joining a room', () => {
   test('the first player is the host and gets the room state', async () => {
@@ -133,22 +75,6 @@ describe('leaving a room', () => {
     expect(state).toMatchObject({ host: 'tham' })
   })
 })
-
-const emptyBoard = () => Array.from({ length: 20 }, () => Array(10).fill(null))
-
-const room = async (name: string, ...players: string[]) => {
-  const [host, ...rest] = players
-  const first = await joined(name, host as string)
-  const others = []
-  for (const player of rest) others.push(await joined(name, player))
-  return [first.socket, ...others.map(other => other.socket)]
-}
-
-const startGame = async (sockets: Socket[], mode = 'classic') => {
-  const starts = sockets.map(socket => next<{ mode: string; pieces: { type: string }[] }>(socket, 'game:start'))
-  sockets[0]?.emit('start', { mode })
-  return Promise.all(starts)
-}
 
 describe('playing a round', () => {
   test('the host starts and everybody gets the same pieces', async () => {
