@@ -129,3 +129,18 @@ describe('lobby', () => {
     expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy()
   })
 })
+
+describe('game screen', () => {
+  const playing = { players: ['tham'], host: 'tham', out: [], status: 'playing' }
+
+  test('shows the field once the game starts', () => {
+    const { socket, container } = show('/nebula/tham')
+    act(() => socket.receive('room', playing))
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy()
+    act(() => socket.receive('game:start', { mode: 'classic', pieces: [{ type: 'T', x: 3, y: 0 }] }))
+    expect(screen.getByRole('img', { name: 'Your field' })).toBeTruthy()
+    expect(container.querySelectorAll('.cell')).toHaveLength(200)
+    expect(container.querySelectorAll('.cell.T')).toHaveLength(4)
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+  })
+})
