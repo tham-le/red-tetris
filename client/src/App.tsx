@@ -5,6 +5,7 @@ import { joinRoom } from './actions.ts'
 import { Game } from './components/Game.tsx'
 import { Lobby } from './components/Lobby.tsx'
 import { Result } from './components/Result.tsx'
+import { Sky } from './components/Sky.tsx'
 import { useAppDispatch, useAppSelector } from './store.ts'
 
 const Home = () => {
@@ -60,11 +61,14 @@ const Room = () => {
 }
 
 export const App = () => (
-  <main>
-    <h1>Red Tetris</h1>
-    <Routes>
-      <Route path="/:room/:player" element={<Room />} />
-      <Route path="*" element={<Home />} />
-    </Routes>
-  </main>
+  <>
+    <Sky />
+    <main>
+      <h1>Red Tetris</h1>
+      <Routes>
+        <Route path="/:room/:player" element={<Room />} />
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </main>
+  </>
 )

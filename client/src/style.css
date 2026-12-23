@@ -227,3 +227,49 @@ button {
     order: 0;
   }
 }
+
+.sky {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+}
+.dots {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.dots i {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform, opacity;
+}
+.drift i {
+  animation: drift 8s ease-in-out infinite alternate;
+}
+.drift i:nth-child(2n) {
+  animation-duration: 11s;
+  animation-direction: alternate-reverse;
+}
+.drift i:nth-child(3n) {
+  animation-duration: 14s;
+  animation-delay: -5s;
+}
+@keyframes drift {
+  from {
+    transform: translate(-1.6vmin, 1.4vmin) rotate(-3deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(1.8vmin, -2.2vmin) rotate(4deg);
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots i {
+    animation: none !important;
+  }
+}

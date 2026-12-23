@@ -273,3 +273,11 @@ describe('penalty rows', () => {
     expect(screen.getByRole('img', { name: 'Incoming penalty rows: 4' })).toBeTruthy()
   })
 })
+
+describe('sky', () => {
+  test('draws drifting particles behind every page, hidden from screen readers', () => {
+    const { container } = show('/')
+    expect(container.querySelector('.sky')?.getAttribute('aria-hidden')).toBe('true')
+    expect(container.querySelectorAll('.sky .drift i')).toHaveLength(8)
+  })
+})
