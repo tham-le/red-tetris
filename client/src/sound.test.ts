@@ -1,5 +1,20 @@
-import { describe, expect, test } from 'vitest'
-import { MAX_CUTOFF_HZ, MIN_CUTOFF_HZ, MUTE_KEY, SUBDIVISION, TRACKS, createSound, cutoff, nextTrack, recipe, untilGrid, type EffectKind, type SoundEnv } from './sound.ts'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import {
+  MAX_CUTOFF_HZ,
+  MIN_CUTOFF_HZ,
+  MUTE_KEY,
+  SUBDIVISION,
+  TRACKS,
+  ZONE_CUTOFF_HZ,
+  createSound,
+  cutoff,
+  nextEighths,
+  nextTrack,
+  recipe,
+  untilGrid,
+  type EffectKind,
+  type SoundEnv,
+} from './sound.ts'
 
 const settle = () => new Promise(done => setTimeout(done, 0))
 
@@ -261,7 +276,7 @@ describe('untilGrid', () => {
 })
 
 describe('recipe', () => {
-  const kinds: EffectKind[] = ['move', 'rotate', 'lock', 'clear', 'lost']
+  const kinds: EffectKind[] = ['move', 'rotate', 'lock', 'clear', 'lost', 'zoneStart', 'zoneEnd', 'kick', 'hat']
 
   test.each(kinds)('%s is a short, quiet or loud enough sound', kind => {
     const voices = recipe(kind, 2)
@@ -328,6 +343,120 @@ describe('effects', () => {
     const { sound, state } = await playing()
     sound.setMuted(true)
     sound.effect('lock')
+    expect(state.voices).toEqual([])
+  })
+})
+
+describe('nextEighths', () => {
+  test('lists the eighth notes inside the window, after the last one played', () => {
+    expect(nextEighths(0.1, 0.5, 120, -1)).toEqual([1, 2])
+    expect(nextEighths(0.1, 0.5, 120, 1)).toEqual([2])
+    expect(nextEighths(0.1, 0.5, 120, 2)).toEqual([])
+  })
+
+  test('is empty when the window holds no note', () => {
+    expect(nextEighths(0.13, 0.2, 120, -1)).toEqual([])
+  })
+})
+
+describe('music in the Zone', () => {
+  test('is muffled while the Zone lasts, then opens to the stack height', async () => {
+    const { sound, state } = setup()
+    sound.start()
+    await settle()
+    sound.height(10)
+    sound.zone(true)
+    sound.zone(true)
+    sound.height(15)
+    sound.zone(false)
+    expect(state.cutoffs).toEqual([[cutoff(10), 3, 0.3], [ZONE_CUTOFF_HZ, 3, 0.15], [cutoff(15), 3, 0.3]])
+  })
+
+  test('a Zone that starts before the music is the first cutoff', async () => {
+    const { sound, filter } = setup()
+    sound.zone(true)
+    sound.start()
+    await settle()
+    expect(filter.frequency.value).toBe(ZONE_CUTOFF_HZ)
+  })
+
+  test('the release waits for the beat, like a lock', async () => {
+    const made = setup()
+    made.state.position = 0.1
+    made.sound.start()
+    await settle()
+    made.sound.effect('zoneEnd')
+    expect(made.state.voices[0]?.start).toBeCloseTo(3 + untilGrid(0.1, TRACKS[0]?.bpm ?? 0), 9)
+  })
+})
+
+describe('beat of a stage', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  const running = async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const made = setup()
+    made.sound.start()
+    await settle()
+    return made
+  }
+
+  const eighth = 30 / (TRACKS[0]?.bpm ?? 1)
+
+  test('stage 0 has no beat and no timer', async () => {
+    const { state } = await running()
+    state.position = 0.4
+    vi.advanceTimersByTime(500)
+    expect(state.voices).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('stage 1 plays a kick on the beat, once, and no hat', async () => {
+    const { sound, state } = await running()
+    sound.stage(1)
+    state.position = 0.4
+    vi.advanceTimersByTime(50)
+    vi.advanceTimersByTime(50)
+    expect(state.voices.map(voice => voice.kind)).toEqual(['sine'])
+    expect(state.voices[0]?.start).toBeCloseTo(3 + 2 * eighth - 0.4, 9)
+  })
+
+  test('stage 2 adds a hat on the off beat', async () => {
+    const { sound, state } = await running()
+    sound.stage(2)
+    state.position = 0.1
+    vi.advanceTimersByTime(50)
+    expect(state.voices.map(voice => voice.kind)).toEqual(['noise'])
+    expect(state.voices[0]?.start).toBeCloseTo(3 + eighth - 0.1, 9)
+  })
+
+  test('going back in the track plays the notes again', async () => {
+    const { sound, state } = await running()
+    sound.stage(1)
+    state.position = 0.4
+    vi.advanceTimersByTime(50)
+    state.position = 0
+    vi.advanceTimersByTime(50)
+    expect(state.voices).toHaveLength(2)
+  })
+
+  test('stop and a return to stage 0 end the timer', async () => {
+    const { sound } = await running()
+    sound.stage(1)
+    expect(vi.getTimerCount()).toBe(1)
+    sound.stage(0)
+    expect(vi.getTimerCount()).toBe(0)
+    sound.stage(1)
+    sound.stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('muted, it plays nothing', async () => {
+    const { sound, state } = await running()
+    sound.stage(1)
+    sound.setMuted(true)
+    state.position = 0.4
+    vi.advanceTimersByTime(50)
     expect(state.voices).toEqual([])
   })
 })

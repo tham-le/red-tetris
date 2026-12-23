@@ -44,6 +44,8 @@ export const beginGame =
   (dispatch, _, { sound }) => {
     dispatch(gameStarted(createGame(pieces, mode)))
     sound.height(0)
+    sound.zone(false)
+    sound.stage(0)
     sound.start()
   }
 
@@ -79,6 +81,8 @@ export const play =
     if (state !== current) {
       dispatch(gameChanged(state))
       sound.height(Math.max(...columnHeights(state.board)))
+      sound.zone(state.zoneLeft > 0)
+      sound.stage(state.stage)
     }
     for (const event of events) {
       switch (event.type) {
@@ -92,6 +96,7 @@ export const play =
           dispatch(showBursts(burstsFor(current, action)))
           break
         case 'zoneEnd':
+          sound.effect('zoneEnd')
           socket.emit('zone:end', { board: event.board, cleared: event.cleared })
           dispatch(showBursts([RELEASE_BURST]))
           break
@@ -103,6 +108,7 @@ export const play =
           socket.emit('lost')
           break
         case 'zoneStart':
+          sound.effect('zoneStart')
           break
       }
     }

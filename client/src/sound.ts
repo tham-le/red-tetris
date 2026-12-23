@@ -15,13 +15,14 @@ export const MUTE_KEY = 'red-tetris-muted'
 
 export const nextTrack = (index: number): number => (index + 1) % TRACKS.length
 
+export const ZONE_CUTOFF_HZ = 400
 export const MIN_CUTOFF_HZ = 2000
 export const MAX_CUTOFF_HZ = 20000
 
 export const cutoff = (rows: number): number =>
   MIN_CUTOFF_HZ * (MAX_CUTOFF_HZ / MIN_CUTOFF_HZ) ** (Math.min(Math.max(rows, 0), HEIGHT) / HEIGHT)
 
-export type EffectKind = 'move' | 'rotate' | 'lock' | 'clear' | 'lost'
+export type EffectKind = 'move' | 'rotate' | 'lock' | 'clear' | 'lost' | 'zoneStart' | 'zoneEnd' | 'kick' | 'hat'
 
 export interface Voice {
   readonly noise: boolean
@@ -46,10 +47,18 @@ export const recipe = (kind: EffectKind, lines = 0): Voice[] => {
       return [on(120, 40, 0.2, 0.5), hiss(400, 6000, 0.3 + 0.08 * lines, 0.25 + 0.08 * lines)]
     case 'lost':
       return [on(220, 30, 1, 0.4), hiss(3000, 100, 1, 0.2)]
+    case 'zoneStart':
+      return [on(220, 30, 0.8, 0.45), hiss(6000, 300, 0.8, 0.25)]
+    case 'zoneEnd':
+      return [on(60, 120, 0.15, 0.45), hiss(300, 9000, 1, 0.35)]
+    case 'kick':
+      return [on(100, 45, 0.15, 0.3)]
+    case 'hat':
+      return [hiss(7000, 9000, 0.04, 0.07)]
   }
 }
 
-const QUANTIZED: ReadonlySet<EffectKind> = new Set(['lock', 'clear'])
+const QUANTIZED: ReadonlySet<EffectKind> = new Set(['lock', 'clear', 'zoneEnd'])
 export const SUBDIVISION = 4
 const GRID_SLACK_S = 0.02
 
@@ -60,11 +69,21 @@ export const untilGrid = (position: number, bpm: number): number => {
   return past < GRID_SLACK_S ? 0 : step - past
 }
 
+export const nextEighths = (position: number, ahead: number, bpm: number, after: number): number[] => {
+  const eighth = 30 / bpm
+  const first = Math.max(after + 1, Math.ceil(position / eighth))
+  const found: number[] = []
+  for (let index = first; index * eighth <= ahead; index++) found.push(index)
+  return found
+}
+
 export interface Sound {
   start(): void
   stop(): void
   height(rows: number): void
   effect(kind: EffectKind, lines?: number): void
+  zone(active: boolean): void
+  stage(level: number): void
   setMuted(muted: boolean): void
   isMuted(): boolean
 }
@@ -74,6 +93,8 @@ export const silentSound: Sound = {
   stop: () => undefined,
   height: () => undefined,
   effect: () => undefined,
+  zone: () => undefined,
+  stage: () => undefined,
   setMuted: () => undefined,
   isMuted: () => false,
 }
@@ -144,14 +165,28 @@ export interface SoundEnv {
 const GESTURES = ['keydown', 'pointerdown'] as const
 const FADE_S = 0.05
 const FILTER_S = 0.3
+const ZONE_FILTER_S = 0.15
+const BEAT_TICK_MS = 50
+const LOOKAHEAD_S = 0.12
 
 export const createSound = (env: SoundEnv): Sound => {
   let muted = env.storage.getItem(MUTE_KEY) === '1'
   let wanted = false
   let index = 0
   let rows = 0
+  let zoneOn = false
+  let level = 0
+  let scheduled = -1
+  let lastPosition = 0
+  let timer: ReturnType<typeof setInterval> | null = null
   let noise: unknown = null
   let parts: { audio: AudioLike; context: ContextLike; master: GainLike; filter: FilterLike } | null = null
+
+  const target = () => (zoneOn ? ZONE_CUTOFF_HZ : cutoff(rows))
+
+  const retune = () => {
+    if (parts !== null) parts.filter.frequency.setTargetAtTime(target(), parts.context.currentTime, zoneOn ? ZONE_FILTER_S : FILTER_S)
+  }
 
   const setup = () => {
     if (parts !== null) return parts
@@ -161,12 +196,13 @@ export const createSound = (env: SoundEnv): Sound => {
     master.gain.value = muted ? 0 : 1
     const filter = context.createBiquadFilter()
     filter.type = 'lowpass'
-    filter.frequency.value = cutoff(rows)
+    filter.frequency.value = target()
     context.createMediaElementSource(audio).connect(filter)
     filter.connect(master)
     master.connect(context.destination)
     audio.addEventListener('ended', () => {
       index = nextTrack(index)
+      scheduled = -1
       void begin()
     })
     parts = { audio, context, master, filter }
@@ -211,6 +247,30 @@ export const createSound = (env: SoundEnv): Sound => {
     }
   }
 
+  const tick = () => {
+    if (parts === null || muted || !wanted) return
+    const { audio, context, master } = parts
+    const position = audio.currentTime
+    if (position < lastPosition) scheduled = -1
+    lastPosition = position
+    const bpm = TRACKS[index]?.bpm ?? 100
+    for (const eighth of nextEighths(position, position + LOOKAHEAD_S, bpm, scheduled)) {
+      const at = context.currentTime + (eighth * 30) / bpm - position
+      if (eighth % 2 === 0) for (const sound of recipe('kick')) voice(context, master, sound, at)
+      else if (level >= 2) for (const sound of recipe('hat')) voice(context, master, sound, at)
+      scheduled = eighth
+    }
+  }
+
+  const syncBeat = () => {
+    const needed = level > 0 && wanted
+    if (needed && timer === null) timer = setInterval(tick, BEAT_TICK_MS)
+    if (!needed && timer !== null) {
+      clearInterval(timer)
+      timer = null
+    }
+  }
+
   const retry = () => {
     for (const gesture of GESTURES) env.events.removeEventListener(gesture, retry)
     void begin()
@@ -231,11 +291,14 @@ export const createSound = (env: SoundEnv): Sound => {
     start() {
       if (wanted) return
       wanted = true
+      scheduled = -1
+      syncBeat()
       void begin()
     },
     stop() {
       if (!wanted) return
       wanted = false
+      syncBeat()
       for (const gesture of GESTURES) env.events.removeEventListener(gesture, retry)
       parts?.audio.pause()
       index = nextTrack(index)
@@ -249,7 +312,16 @@ export const createSound = (env: SoundEnv): Sound => {
     height(value) {
       if (value === rows) return
       rows = value
-      if (parts !== null) parts.filter.frequency.setTargetAtTime(cutoff(rows), parts.context.currentTime, FILTER_S)
+      if (!zoneOn) retune()
+    },
+    zone(active) {
+      if (active === zoneOn) return
+      zoneOn = active
+      retune()
+    },
+    stage(value) {
+      level = value
+      syncBeat()
     },
     setMuted(value) {
       muted = value

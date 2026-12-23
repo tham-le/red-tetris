@@ -135,9 +135,9 @@ describe('sound', () => {
   test('the music starts with the round and stops when it is over', () => {
     const { socket, sound } = withSound()
     socket.receive('game:start', { mode: 'classic', pieces: plenty('J') })
-    expect(sound.calls).toEqual(['height 0', 'start'])
+    expect(sound.calls).toEqual(['height 0', 'zone false', 'stage 0', 'start'])
     socket.receive('game:over', { winner: null })
-    expect(sound.calls).toEqual(['height 0', 'start', 'stop'])
+    expect(sound.calls.at(-1)).toBe('stop')
   })
 
   test('the filter follows the tallest column after every change', () => {
@@ -172,6 +172,35 @@ describe('sound', () => {
     store.dispatch(beginGame(plenty(...Array<PieceType>(6).fill('O'))))
     for (let i = 0; i < 11; i++) store.dispatch(play({ type: 'hard' }))
     expect(sound.calls).toContain('effect lost')
+  })
+
+  const zoneGame = () => {
+    const made = withSound()
+    made.store.dispatch(beginGame(plenty('O', 'O'), 'zone'))
+    const state = made.store.getState().game.state as GameState
+    return { ...made, state }
+  }
+
+  test('the Zone muffles the music and ends with its release sound', () => {
+    const { store, sound, state } = zoneGame()
+    store.dispatch(gameChanged({ ...state, meter: 1 }))
+    store.dispatch(play({ type: 'zone' }))
+    store.dispatch(play({ type: 'time', dt: 10000 }))
+    expect(sound.calls.filter(call => call.startsWith('zone') || call.startsWith('effect'))).toEqual([
+      'zone false',
+      'zone true',
+      'effect zoneStart',
+      'zone false',
+      'effect zoneEnd',
+    ])
+  })
+
+  test('the stage follows the lines cleared in Zone mode', () => {
+    const { store, sound, state } = zoneGame()
+    const board = state.board.map((row, y) => (y >= 18 ? row.map((_, x) => (x < 8 ? ('I' as const) : null)) : row))
+    store.dispatch(gameChanged({ ...state, lines: 9, board, piece: createPiece({ type: 'O', x: 8, y: 0 }) }))
+    store.dispatch(play({ type: 'hard' }))
+    expect(sound.calls.filter(call => call.startsWith('stage'))).toEqual(['stage 0', 'stage 1'])
   })
 
   test('toggleMute flips the sound and the store', () => {
