@@ -484,3 +484,12 @@ button:hover {
 .cell.Z { --n: #ff7f9f }
 .cell.J { --n: #2cc8f5 }
 .cell.L { --n: #ffc070 }
+
+.mute {
+  position: fixed;
+  top: 6px;
+  right: 12px;
+  z-index: 1;
+  font-weight: 600;
+  border-color: transparent;
+}

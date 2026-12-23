@@ -1,14 +1,24 @@
 import type { Mode, PieceSpawn } from '../../shared/protocol.ts'
 import { burstsFor } from './effects.ts'
 import { createGame, step, type Action } from './engine.ts'
-import { burstsAdded, burstsEnded, type Burst, connectionChanged, gameChanged, gameStarted, roomLeft, type AppThunk } from './store.ts'
+import {
+  burstsAdded,
+  burstsEnded,
+  connectionChanged,
+  gameChanged,
+  gameStarted,
+  muteChanged,
+  roomLeft,
+  type AppThunk,
+  type Burst,
+} from './store.ts'
 
 export const BURST_MS = 1700
 const RELEASE_BURST = { row: 16, count: 220, wide: 60 }
 
 export const joinRoom =
   (room: string, name: string): AppThunk<() => void> =>
-  (dispatch, _, { socket }) => {
+  (dispatch, _, { socket, sound }) => {
     const join = () => socket.emit('join', { room, name })
     socket.on('connect', join)
     dispatch(connectionChanged('connecting'))
@@ -17,6 +27,7 @@ export const joinRoom =
     return () => {
       socket.off('connect', join)
       socket.disconnect()
+      sound.stop()
       dispatch(roomLeft())
     }
   }
@@ -29,8 +40,23 @@ export const startGame =
 
 export const beginGame =
   (pieces: readonly PieceSpawn[], mode: Mode = 'classic'): AppThunk =>
-  dispatch => {
+  (dispatch, _, { sound }) => {
     dispatch(gameStarted(createGame(pieces, mode)))
+    sound.start()
+  }
+
+export const endRound =
+  (): AppThunk =>
+  (_, __, { sound }) => {
+    sound.stop()
+  }
+
+export const toggleMute =
+  (): AppThunk =>
+  (dispatch, getState, { sound }) => {
+    const muted = !getState().sound.muted
+    sound.setMuted(muted)
+    dispatch(muteChanged(muted))
   }
 
 const showBursts =

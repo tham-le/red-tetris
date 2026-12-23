@@ -20,3 +20,18 @@ export const fakeSocket = () => {
 export type FakeSocket = ReturnType<typeof fakeSocket>
 
 export const asGameSocket = (socket: FakeSocket): GameSocket => socket as unknown as GameSocket
+
+export const fakeSound = (muted = false) => {
+  const calls: string[] = []
+  let current = muted
+  return {
+    calls,
+    start: () => void calls.push('start'),
+    stop: () => void calls.push('stop'),
+    setMuted: (value: boolean) => {
+      current = value
+      calls.push(`muted ${value}`)
+    },
+    isMuted: () => current,
+  }
+}

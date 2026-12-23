@@ -6,11 +6,11 @@ import { App } from './App.tsx'
 import { bindSocket } from './socket.ts'
 import { createStore, gameChanged } from './store.ts'
 import type { GameState } from './engine.ts'
-import { asGameSocket, fakeSocket } from './testing.ts'
+import { asGameSocket, fakeSocket, fakeSound } from './testing.ts'
 
-const show = (url: string) => {
+const show = (url: string, sound = fakeSound()) => {
   const socket = fakeSocket()
-  const store = createStore(asGameSocket(socket))
+  const store = createStore(asGameSocket(socket), sound)
   bindSocket(asGameSocket(socket), store)
   const view = render(
     <Provider store={store}>
@@ -19,7 +19,7 @@ const show = (url: string) => {
       </MemoryRouter>
     </Provider>,
   )
-  return { socket, store, ...view }
+  return { socket, store, sound, ...view }
 }
 
 afterEach(cleanup)
@@ -425,5 +425,27 @@ describe('stage scenes', () => {
   test('start on the first stage, also on the home page', () => {
     const { container } = show('/')
     expect(container.querySelector('.sky')?.getAttribute('data-stage')).toBe('0')
+  })
+})
+
+describe('mute button', () => {
+  test('flips between Sound on and Sound off, on every page', () => {
+    const { sound } = show('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Sound on' }))
+    expect(screen.getByRole('button', { name: 'Sound off' })).toBeTruthy()
+    expect(sound.calls).toEqual(['muted true'])
+    fireEvent.click(screen.getByRole('button', { name: 'Sound off' }))
+    expect(sound.calls).toEqual(['muted true', 'muted false'])
+  })
+
+  test('shows the saved choice', () => {
+    show('/', fakeSound(true))
+    expect(screen.getByRole('button', { name: 'Sound off' })).toBeTruthy()
+  })
+
+  test('leaving the room stops the music', () => {
+    const { sound, unmount } = show('/nebula/tham')
+    unmount()
+    expect(sound.calls).toContain('stop')
   })
 })

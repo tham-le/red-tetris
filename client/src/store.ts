@@ -9,6 +9,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import type { RoomState } from '../../shared/protocol.ts'
 import type { GameState } from './engine.ts'
 import type { GameSocket } from './socket.ts'
+import { silentSound, type Sound } from './sound.ts'
 
 export type Connection = 'connecting' | 'online' | 'offline'
 
@@ -97,16 +98,33 @@ export const { roomUpdated, joinFailed, roomLeft, gameOver } = room.actions
 export const { gameStarted, gameChanged, spectrumChanged } = game.actions
 export const { burstsAdded, burstsEnded } = effects.actions
 
-export const createStore = (socket: GameSocket) =>
+const sound = createSlice({
+  name: 'sound',
+  initialState: { muted: false },
+  reducers: {
+    muteChanged: (_, action: PayloadAction<boolean>) => ({ muted: action.payload }),
+  },
+})
+
+export const { muteChanged } = sound.actions
+
+export const createStore = (socket: GameSocket, audio: Sound = silentSound) =>
   configureStore({
-    reducer: { connection: connection.reducer, room: room.reducer, game: game.reducer, effects: effects.reducer },
-    middleware: getDefault => getDefault({ thunk: { extraArgument: { socket } } }),
+    reducer: {
+      connection: connection.reducer,
+      room: room.reducer,
+      game: game.reducer,
+      effects: effects.reducer,
+      sound: sound.reducer,
+    },
+    preloadedState: { sound: { muted: audio.isMuted() } },
+    middleware: getDefault => getDefault({ thunk: { extraArgument: { socket, sound: audio } } }),
   })
 
 export type Store = ReturnType<typeof createStore>
 export type RootState = ReturnType<Store['getState']>
 export type AppDispatch = Store['dispatch']
-export type AppThunk<Result = void> = ThunkAction<Result, RootState, { socket: GameSocket }, UnknownAction>
+export type AppThunk<Result = void> = ThunkAction<Result, RootState, { socket: GameSocket; sound: Sound }, UnknownAction>
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>()
 export const useAppSelector = useSelector.withTypes<RootState>()

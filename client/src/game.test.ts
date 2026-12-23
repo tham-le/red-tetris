@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { PieceSpawn, PieceType } from '../../shared/protocol.ts'
-import { BURST_MS, beginGame, play } from './actions.ts'
+import { BURST_MS, beginGame, play, toggleMute } from './actions.ts'
 import { bindSocket } from './socket.ts'
 import { createStore, roomLeft } from './store.ts'
-import { asGameSocket, fakeSocket } from './testing.ts'
+import { asGameSocket, fakeSocket, fakeSound } from './testing.ts'
 
 const spawns = (...types: PieceType[]): PieceSpawn[] => types.map(type => ({ type, x: type === 'O' ? 4 : 3, y: 0 }))
 const plenty = (...types: PieceType[]) => spawns(...types, ...Array<PieceType>(8).fill('O'))
@@ -119,5 +119,35 @@ describe('bursts', () => {
     store.dispatch(roomLeft())
     expect(store.getState().effects.bursts).toEqual([])
     vi.useRealTimers()
+  })
+})
+
+describe('sound', () => {
+  const withSound = (muted = false) => {
+    const socket = fakeSocket()
+    const sound = fakeSound(muted)
+    const store = createStore(asGameSocket(socket), sound)
+    bindSocket(asGameSocket(socket), store)
+    return { socket, sound, store }
+  }
+
+  test('the music starts with the round and stops when it is over', () => {
+    const { socket, sound } = withSound()
+    socket.receive('game:start', { mode: 'classic', pieces: plenty('J') })
+    expect(sound.calls).toEqual(['start'])
+    socket.receive('game:over', { winner: null })
+    expect(sound.calls).toEqual(['start', 'stop'])
+  })
+
+  test('toggleMute flips the sound and the store', () => {
+    const { sound, store } = withSound()
+    store.dispatch(toggleMute())
+    expect([store.getState().sound.muted, sound.isMuted()]).toEqual([true, true])
+    store.dispatch(toggleMute())
+    expect([store.getState().sound.muted, sound.isMuted()]).toEqual([false, false])
+  })
+
+  test('the store starts with the saved choice', () => {
+    expect(withSound(true).store.getState().sound.muted).toBe(true)
   })
 })

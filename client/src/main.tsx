@@ -4,11 +4,18 @@ import { BrowserRouter } from 'react-router'
 import { io } from 'socket.io-client'
 import { App } from './App.tsx'
 import { bindSocket } from './socket.ts'
+import { createSound } from './sound.ts'
 import { createStore } from './store.ts'
 import './style.css'
 
 const socket = io({ autoConnect: false })
-const store = createStore(socket)
+const sound = createSound({
+  createAudio: () => new Audio(),
+  createContext: () => new AudioContext(),
+  storage: localStorage,
+  events: window,
+})
+const store = createStore(socket, sound)
 bindSocket(socket, store)
 
 createRoot(document.getElementById('root')!).render(

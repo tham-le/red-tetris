@@ -1,7 +1,7 @@
 import { useEffect, type SubmitEvent } from 'react'
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router'
 import { isName, NAME_PATTERN } from '../../shared/names.ts'
-import { joinRoom } from './actions.ts'
+import { joinRoom, toggleMute } from './actions.ts'
 import { Game } from './components/Game.tsx'
 import { Lobby } from './components/Lobby.tsx'
 import { Result } from './components/Result.tsx'
@@ -30,6 +30,16 @@ const Home = () => {
       </label>
       <button>Join</button>
     </form>
+  )
+}
+
+const MuteButton = () => {
+  const dispatch = useAppDispatch()
+  const muted = useAppSelector(state => state.sound.muted)
+  return (
+    <button className="mute" onClick={() => dispatch(toggleMute())}>
+      {muted ? 'Sound off' : 'Sound on'}
+    </button>
   )
 }
 
@@ -63,6 +73,7 @@ const Room = () => {
 export const App = () => (
   <>
     <Sky />
+    <MuteButton />
     <main>
       <h1>Red Tetris</h1>
       <Routes>
