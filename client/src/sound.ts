@@ -62,6 +62,9 @@ const QUANTIZED: ReadonlySet<EffectKind> = new Set(['lock', 'clear', 'zoneEnd'])
 export const SUBDIVISION = 4
 const GRID_SLACK_S = 0.02
 
+export const beatPhase = (position: number, bpm: number): number =>
+  Number.isFinite(position) && position > 0 ? position % (60 / bpm) : 0
+
 export const untilGrid = (position: number, bpm: number): number => {
   if (!Number.isFinite(position) || position < 0) return 0
   const step = 60 / bpm / SUBDIVISION
@@ -160,9 +163,12 @@ export interface SoundEnv {
   createContext(): ContextLike
   storage: Pick<Storage, 'getItem' | 'setItem'>
   events: Pick<Window, 'addEventListener' | 'removeEventListener'>
+  root: Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>
 }
 
 const GESTURES = ['keydown', 'pointerdown'] as const
+const BEAT_PERIOD = '--beat-s'
+const BEAT_DELAY = '--beat-delay'
 const FADE_S = 0.05
 const FILTER_S = 0.3
 const ZONE_FILTER_S = 0.15
@@ -282,6 +288,9 @@ export const createSound = (env: SoundEnv): Sound => {
     audio.src = TRACKS[index]?.src ?? ''
     try {
       await Promise.all([context.resume(), audio.play()])
+      const bpm = TRACKS[index]?.bpm ?? 100
+      env.root.setProperty(BEAT_PERIOD, `${60 / bpm}s`)
+      env.root.setProperty(BEAT_DELAY, `${-beatPhase(audio.currentTime, bpm)}s`)
     } catch {
       for (const gesture of GESTURES) env.events.addEventListener(gesture, retry)
     }
@@ -301,6 +310,8 @@ export const createSound = (env: SoundEnv): Sound => {
       syncBeat()
       for (const gesture of GESTURES) env.events.removeEventListener(gesture, retry)
       parts?.audio.pause()
+      env.root.removeProperty(BEAT_PERIOD)
+      env.root.removeProperty(BEAT_DELAY)
       index = nextTrack(index)
     },
     effect(kind, lines = 0) {

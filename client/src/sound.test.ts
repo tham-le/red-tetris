@@ -7,6 +7,7 @@ import {
   TRACKS,
   ZONE_CUTOFF_HZ,
   createSound,
+  beatPhase,
   cutoff,
   nextEighths,
   nextTrack,
@@ -27,6 +28,7 @@ const setup = (options: { stored?: string; blocked?: boolean } = {}) => {
     gains: [] as [number, number][],
     cutoffs: [] as [number, number, number][],
     voices: [] as { kind: string; start: number; stop: number }[],
+    css: new Map<string, string>(),
     position: 0,
     store: new Map<string, string>(options.stored === undefined ? [] : [[MUTE_KEY, options.stored]]),
     listening: new Set<string>(),
@@ -98,6 +100,10 @@ const setup = (options: { stored?: string; blocked?: boolean } = {}) => {
     storage: {
       getItem: (key: string) => state.store.get(key) ?? null,
       setItem: (key: string, value: string) => void state.store.set(key, value),
+    },
+    root: {
+      setProperty: (name: string, value: string) => void state.css.set(name, value),
+      removeProperty: (name: string) => void state.css.delete(name),
     },
     events: {
       addEventListener: (type: string) => void state.listening.add(type),
@@ -458,5 +464,49 @@ describe('beat of a stage', () => {
     state.position = 0.4
     vi.advanceTimersByTime(50)
     expect(state.voices).toEqual([])
+  })
+})
+
+describe('beatPhase', () => {
+  test('is how far we are into the current beat', () => {
+    expect(beatPhase(0.1, 120)).toBeCloseTo(0.1, 9)
+    expect(beatPhase(0.6, 120)).toBeCloseTo(0.1, 9)
+    expect(beatPhase(60, 120)).toBeCloseTo(0, 9)
+  })
+
+  test('is 0 for a bad position', () => {
+    expect([beatPhase(0, 120), beatPhase(-2, 120), beatPhase(Number.NaN, 120)]).toEqual([0, 0, 0])
+  })
+})
+
+describe('beat for the particles', () => {
+  test('the page gets the beat length and where we are in the beat', async () => {
+    const made = setup()
+    made.state.position = 0.1
+    made.sound.start()
+    await settle()
+    expect(made.state.css.get('--beat-s')).toBe(`${60 / (TRACKS[0]?.bpm ?? 1)}s`)
+    expect(made.state.css.get('--beat-delay')).toBe(`${-beatPhase(0.1, TRACKS[0]?.bpm ?? 1)}s`)
+  })
+
+  test('the next track brings its own beat', async () => {
+    const { sound, state, ended } = setup()
+    sound.start()
+    await settle()
+    ended()
+    await settle()
+    expect(state.css.get('--beat-s')).toBe(`${60 / (TRACKS[1]?.bpm ?? 1)}s`)
+  })
+
+  test('stop takes the beat away, and blocked music never sets it', async () => {
+    const blocked = setup({ blocked: true })
+    blocked.sound.start()
+    await settle()
+    expect(blocked.state.css.size).toBe(0)
+    const { sound, state } = setup()
+    sound.start()
+    await settle()
+    sound.stop()
+    expect(state.css.size).toBe(0)
   })
 })

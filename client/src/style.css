@@ -283,6 +283,21 @@ button:hover {
   z-index: -1;
   pointer-events: none;
 }
+.pulse {
+  position: absolute;
+  inset: 0;
+  animation: beat var(--beat-s) ease-out var(--beat-delay) infinite;
+}
+@keyframes beat {
+  from {
+    scale: 1.05;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0.8;
+  }
+}
 .dots {
   position: absolute;
   left: 50%;
@@ -313,7 +328,8 @@ button:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .drift {
+  .drift,
+  .pulse {
     animation: none !important;
   }
 }

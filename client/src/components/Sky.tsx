@@ -11,13 +11,15 @@ export const Sky = () => {
       <div className="scene s0" />
       <div className="scene s1" />
       <div className="scene s2" />
-      {layers.map((side, group) => (
-        <div key={group} className="dots drift">
-          {side.map(({ size, color, shadow }, index) => (
-            <i key={index} style={{ width: size, height: size, color, boxShadow: shadow }} />
-          ))}
-        </div>
-      ))}
+      <div className="pulse">
+        {layers.map((side, group) => (
+          <div key={group} className="dots drift">
+            {side.map(({ size, color, shadow }, index) => (
+              <i key={index} style={{ width: size, height: size, color, boxShadow: shadow }} />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

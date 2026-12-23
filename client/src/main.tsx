@@ -14,6 +14,7 @@ const sound = createSound({
   createContext: () => new AudioContext(),
   storage: localStorage,
   events: window,
+  root: document.documentElement.style,
 })
 const store = createStore(socket, sound)
 bindSocket(socket, store)
