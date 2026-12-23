@@ -1,7 +1,9 @@
-import type { RoomState } from '../shared/protocol.ts'
+import type { Mode, PieceSpawn, RoomState } from '../shared/protocol.ts'
+import { PieceSequence } from './piece.ts'
 import { Player } from './player.ts'
 
 export const MAX_PLAYERS = 8
+export const START_PIECES = 14
 
 export type Refusal = { readonly ok: false; readonly reason: string }
 
@@ -10,10 +12,17 @@ const refuse = (reason: string): Refusal => ({ ok: false, reason })
 export class Game {
   readonly room: string
   status: RoomState['status'] = 'lobby'
+  mode: Mode = 'classic'
+  winner: string | null = null
   private readonly players = new Map<string, Player>()
+  private readonly random: () => number
+  private sequence: PieceSequence
+  private roundSize = 0
 
-  constructor(room: string) {
+  constructor(room: string, random: () => number = Math.random) {
     this.room = room
+    this.random = random
+    this.sequence = new PieceSequence(random)
   }
 
   get isEmpty(): boolean {
@@ -39,6 +48,32 @@ export class Game {
   }
 
   leave(id: string): void {
+    this.lost(id)
     this.players.delete(id)
+  }
+
+  start(id: string, mode: Mode): { readonly ok: true; readonly pieces: PieceSpawn[] } | Refusal {
+    if (id !== this.hostId) return refuse('Only the host can start the game')
+    if (this.status === 'playing') return refuse('A game is already running')
+    this.sequence = new PieceSequence(this.random)
+    for (const player of this.players.values()) {
+      player.reset()
+      player.served = START_PIECES
+    }
+    this.mode = mode
+    this.winner = null
+    this.roundSize = this.players.size
+    this.status = 'playing'
+    return { ok: true, pieces: this.sequence.slice(0, START_PIECES) }
+  }
+
+  lost(id: string): void {
+    const player = this.players.get(id)
+    if (this.status !== 'playing' || !player?.alive) return
+    player.alive = false
+    const alive = [...this.players.values()].filter(other => other.alive)
+    if (alive.length > (this.roundSize > 1 ? 1 : 0)) return
+    this.status = 'over'
+    this.winner = alive[0]?.name ?? null
   }
 }
