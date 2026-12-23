@@ -16,6 +16,7 @@ export const Game = ({ me }: { me: string }) => {
     <section aria-label="Game" className="game">
       <aside className="side left">
         <Stats />
+        {game?.held != null && <Preview type={game.held} label="Held piece" />}
         {game?.status === 'lost' && <p role="status">You are out. The others are still playing.</p>}
         <p>Left and right move, up turns, down drops one row, space drops all the way.</p>
       </aside>
@@ -26,7 +27,7 @@ export const Game = ({ me }: { me: string }) => {
         <Bursts />
       </div>
       <aside className="side right">
-        {next !== undefined && <Preview type={next.type} />}
+        {next !== undefined && <Preview type={next.type} label="Next piece" />}
         <Opponents me={me} />
       </aside>
     </section>

@@ -41,6 +41,8 @@ const I_KICKS: Kicks = {
   3: [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
 }
 
+export const spawnOf = (type: PieceType): PieceSpawn => ({ type, x: type === 'O' ? 4 : 3, y: 0 })
+
 export const createPiece = ({ type, x, y }: PieceSpawn): Piece => ({ type, shape: SHAPES[type], rotation: 0, x, y })
 
 export const cellsOf = (piece: Piece): Position[] =>
@@ -117,10 +119,12 @@ export interface GameState {
   readonly lines: number
   readonly score: number
   readonly stage: number
+  readonly held: PieceType | null
+  readonly holdUsed: boolean
 }
 
 export type Action =
-  | { readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick' }
+  | { readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick' | 'hold' }
   | { readonly type: 'pieces'; readonly from: number; readonly list: readonly PieceSpawn[] }
   | { readonly type: 'penalty'; readonly rows: number }
 
@@ -164,6 +168,8 @@ export const createGame = (pieces: readonly PieceSpawn[], mode: Mode = 'classic'
     lines: 0,
     score: 0,
     stage: 0,
+    held: null,
+    holdUsed: false,
   }).state
 
 export const STAGE_LINES = 10
@@ -184,13 +190,22 @@ const settle = (state: GameState, piece: Piece): StepResult => {
   if (cellsOf(piece).some(([, y]) => y < 0)) return lost(state)
   const { board: cleared, cleared: lines } = clearLines(lock(state.board, piece))
   const { board, overflow } = addPenalty(cleared, state.penalty)
-  const settled = { ...scored(state, lines), board, piece: null, penalty: 0 }
+  const settled = { ...scored(state, lines), board, piece: null, penalty: 0, holdUsed: false }
   const result = overflow ? lost(settled) : spawnNext(settled)
   return { state: result.state, events: [{ type: 'locked', board, cleared: lines }, ...result.events] }
 }
 
 const moved = (state: GameState, next: Piece, type: 'move' | 'rotate'): StepResult =>
   next === state.piece ? idle(state) : { state: { ...state, piece: next }, events: [{ type }] }
+
+const hold = (state: GameState, piece: Piece): StepResult => {
+  if (state.mode !== 'zone' || state.holdUsed) return idle(state)
+  const stored = { ...state, held: piece.type, holdUsed: true }
+  if (state.held === null) return spawnNext({ ...stored, piece: null })
+  const swapped = createPiece(spawnOf(state.held))
+  const placed = { ...stored, piece: swapped }
+  return collides(state.board, swapped) ? lost(placed) : idle(placed)
+}
 
 const receive = (state: GameState, { from, list }: Extract<Action, { type: 'pieces' }>): StepResult => {
   if (from !== state.pieces.length) return idle(state)
@@ -218,6 +233,8 @@ const apply = (state: GameState, action: Action): StepResult => {
       return moved(state, rotate(board, piece), 'rotate')
     case 'hard':
       return settle(state, landing(board, piece))
+    case 'hold':
+      return hold(state, piece)
     case 'tick': {
       const lower = move(board, piece, 0, 1)
       return lower === piece ? settle(state, piece) : idle({ ...state, piece: lower })

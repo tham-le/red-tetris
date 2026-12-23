@@ -320,3 +320,14 @@ describe('score', () => {
     expect(screen.queryByLabelText('Score')).toBeNull()
   })
 })
+
+describe('held piece', () => {
+  test('shows the held piece in zone mode only after a hold', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'playing' }))
+    act(() => socket.receive('game:start', { mode: 'zone', pieces: [{ type: 'T', x: 3, y: 0 }, ...Array.from({ length: 13 }, () => ({ type: 'O', x: 4, y: 0 }))] }))
+    expect(screen.queryByRole('img', { name: /Held piece/ })).toBeNull()
+    fireEvent.keyDown(window, { key: 'c' })
+    expect(screen.getByRole('img', { name: 'Held piece T' })).toBeTruthy()
+  })
+})

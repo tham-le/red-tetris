@@ -406,3 +406,53 @@ describe('score and stages', () => {
     expect(step(twoRows('zone', 40), { type: 'hard' }).state.stage).toBe(2)
   })
 })
+
+describe('hold', () => {
+  const zone = (...types: PieceType[]) => createGame(padded(...types), 'zone')
+
+  test('keeps the piece and brings the next one', () => {
+    const { state, events } = step(zone('T', 'J'), { type: 'hold' })
+    expect(state.held).toBe('T')
+    expect(state.piece?.type).toBe('J')
+    expect(state.holdUsed).toBe(true)
+    expect(typesOf(events)).not.toContain('lost')
+  })
+
+  test('only once for each piece', () => {
+    const first = step(zone('T', 'J'), { type: 'hold' })
+    expect(step(first.state, { type: 'hold' })).toEqual({ state: first.state, events: [] })
+  })
+
+  test('after a lock the held piece comes back at the top and the one in hand is kept', () => {
+    const held = step(zone('T', 'J', 'S'), { type: 'hold' })
+    const locked = step(held.state, { type: 'hard' })
+    expect(locked.state.holdUsed).toBe(false)
+    const swapped = step(locked.state, { type: 'hold' }).state
+    expect(swapped.piece).toMatchObject({ type: 'T', x: 3, y: 0 })
+    expect(swapped.held).toBe('S')
+  })
+
+  test('puts an O back at its own spawn column', () => {
+    const swapped = step(step(zone('O', 'J', 'T'), { type: 'hold' }).state, { type: 'hard' })
+    expect(step(swapped.state, { type: 'hold' }).state.piece).toMatchObject({ type: 'O', x: 4 })
+  })
+
+  test('does nothing in classic', () => {
+    const game = createGame(padded('T', 'J'))
+    expect(step(game, { type: 'hold' })).toEqual({ state: game, events: [] })
+  })
+
+  test('loses when the held piece has no room', () => {
+    const held = step(zone('T', 'J'), { type: 'hold' }).state
+    const blocked = { ...held, holdUsed: false, board: emptyBoard().map((row, y) => (y < 2 ? row.map(() => 'I' as const) : row)) }
+    const { state, events } = step(blocked, { type: 'hold' })
+    expect(state.status).toBe('lost')
+    expect(typesOf(events)).toContain('lost')
+  })
+
+  test('with no next piece yet, the hand is filled and the piece waits', () => {
+    const { state } = step(createGame(spawns('T'), 'zone'), { type: 'hold' })
+    expect(state.held).toBe('T')
+    expect(state.piece).toBeNull()
+  })
+})

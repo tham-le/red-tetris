@@ -7,7 +7,7 @@ const STAGE_TICK_MS = [TICK_MS, 600, 450]
 
 export const tickMs = (stage: number): number => STAGE_TICK_MS[stage] ?? TICK_MS
 
-type Key = 'left' | 'right' | 'rotate' | 'down' | 'hard'
+type Key = 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'hold'
 
 const KEYS: Readonly<Record<string, Key>> = {
   ArrowLeft: 'left',
@@ -15,16 +15,17 @@ const KEYS: Readonly<Record<string, Key>> = {
   ArrowUp: 'rotate',
   ArrowDown: 'down',
   ' ': 'hard',
+  c: 'hold',
 }
 
 export const useKeys = (): void => {
   const dispatch = useAppDispatch()
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const type = KEYS[event.key]
+      const type = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key]
       if (type === undefined || event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
-      if (event.repeat && (type === 'hard' || type === 'rotate')) return
+      if (event.repeat && (type === 'hard' || type === 'rotate' || type === 'hold')) return
       dispatch(play({ type }))
     }
     window.addEventListener('keydown', onKeyDown)

@@ -1,17 +1,18 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { Mode } from '../../shared/protocol.ts'
 import { beginGame } from './actions.ts'
 import { Game } from './components/Game.tsx'
 import { TICK_MS, tickMs } from './hooks.ts'
 import { createStore } from './store.ts'
 import { asGameSocket, fakeSocket } from './testing.ts'
 
-const mount = (type: 'T' | 'O' = 'T') => {
+const mount = (type: 'T' | 'O' = 'T', mode: Mode = 'classic') => {
   const socket = fakeSocket()
   const store = createStore(asGameSocket(socket))
   const pieces = [{ type, x: type === 'O' ? 4 : 3, y: 0 }, ...Array.from({ length: 9 }, () => ({ type: 'O' as const, x: 4, y: 0 }))]
-  store.dispatch(beginGame(pieces))
+  store.dispatch(beginGame(pieces, mode))
   const view = render(
     <Provider store={store}>
       <Game me="tham" />
@@ -67,6 +68,22 @@ describe('keys', () => {
     press('ArrowLeft', { altKey: true })
     expect(store.getState().game.state).toBe(before)
     expect(piece()).toMatchObject({ x: 3 })
+  })
+
+  test('c holds the piece in zone, not in classic, and not while held down', () => {
+    const zone = mount('T', 'zone')
+    press('c')
+    expect(zone.store.getState().game.state?.held).toBe('T')
+    press('C')
+    expect(zone.store.getState().game.state?.holdUsed).toBe(true)
+    cleanup()
+    const classic = mount('T')
+    press('c')
+    expect(classic.store.getState().game.state?.held).toBeNull()
+    cleanup()
+    const repeated = mount('T', 'zone')
+    press('c', { repeat: true })
+    expect(repeated.store.getState().game.state?.held).toBeNull()
   })
 
   test('stops listening when the game screen closes', () => {
