@@ -184,7 +184,16 @@ button {
   border-bottom: 1px solid #fffa;
 }
 .spectrum div {
-  background: #ec4b46;
+  background: currentColor;
+}
+.opponents .name {
+  color: #fff;
+}
+.creature {
+  position: relative;
+  width: 64px;
+  height: 52px;
+  margin-top: 16px;
 }
 .opponents .out {
   opacity: 0.4;

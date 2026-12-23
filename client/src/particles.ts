@@ -23,8 +23,8 @@ export const swarm = (random: Random, side: -1 | 1, count: number): Point[] =>
     ]
   })
 
-export const shadow = (points: readonly Point[], glow: number): string =>
-  points.map(([x, y, spread = 0]) => `${x.toFixed(2)}vmin ${y.toFixed(2)}vmin ${glow}px ${spread}px`).join()
+export const shadow = (points: readonly Point[], glow: number, unit: 'vmin' | 'px' = 'vmin'): string =>
+  points.map(([x, y, spread = 0]) => `${x.toFixed(2)}${unit} ${y.toFixed(2)}${unit} ${glow}px ${spread}px`).join()
 
 export interface Layer {
   readonly size: number
@@ -62,3 +62,35 @@ export const burstLayers = (random: Random, count: number, wide: number): Layer[
       k * 4,
     ),
   }))
+
+export type Polygon = readonly (readonly [number, number])[]
+
+export const inside = (polygon: Polygon, [x, y]: Point): boolean =>
+  polygon.reduce((on, [ax, ay], index) => {
+    const [bx, by] = polygon[(index + 1) % polygon.length] ?? [ax, ay]
+    return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !on : on
+  }, false)
+
+const outline = (random: Random, polygon: Polygon, gap: number): Point[] =>
+  polygon.flatMap(([ax, ay], index) => {
+    const [bx, by] = polygon[(index + 1) % polygon.length] ?? [ax, ay]
+    const steps = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / gap))
+    return Array.from({ length: steps }, (_, step): Point => [
+      ax + ((bx - ax) * step) / steps + spreadOf(random, 0.5),
+      ay + ((by - ay) * step) / steps + spreadOf(random, 0.5),
+    ])
+  })
+
+const interior = (random: Random, polygon: Polygon, tries: number): Point[] =>
+  Array.from({ length: tries }, (): Point => [random() * 100, random() * 100]).filter(point => inside(polygon, point))
+
+export const creatureLayers = (random: Random, polygon: Polygon): Layer[] => {
+  const points = [...outline(random, polygon, 3), ...interior(random, polygon, 900)].map(
+    ([x, y]): Point => [(x - 50) * 0.56, (y - 50) * 0.56],
+  )
+  return [
+    { size: 2, color: 'currentColor', shadow: shadow(points, 1, 'px') },
+    { size: 3, color: 'currentColor', shadow: shadow(points.filter((_, index) => index % 4 === 0), 6, 'px') },
+    { size: 2, color: '#fff', shadow: shadow(points.filter((_, index) => index % 3 === 0), 0, 'px') },
+  ]
+}

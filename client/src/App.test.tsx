@@ -222,6 +222,13 @@ describe('opponents', () => {
     expect(bars(container, 'orion')).toEqual(Array(10).fill('0%'))
   })
 
+  test('gives each opponent a colour and a creature made of dots', () => {
+    const { container } = start()
+    const items = [...container.querySelectorAll<HTMLElement>('.opponents li')]
+    expect(items.map(item => item.style.color)).toHaveLength(2)
+    expect(items.every(item => item.style.color !== '' && item.querySelectorAll('.creature i').length === 3)).toBe(true)
+  })
+
   test('marks a player who is out', () => {
     const { socket } = start()
     act(() => socket.receive('room', room(['orion'])))
