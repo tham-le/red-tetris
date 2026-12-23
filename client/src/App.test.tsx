@@ -97,3 +97,35 @@ describe('room page', () => {
     expect(socket.sent).toEqual([])
   })
 })
+
+describe('lobby', () => {
+  const lobby = (players: string[], host = 'tham') => ({ players, host, out: [], status: 'lobby' })
+
+  test('lists the players and marks the host and the player', () => {
+    const { socket } = show('/nebula/vega')
+    act(() => socket.receive('room', lobby(['tham', 'vega'])))
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['tham host', 'vega you'])
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  test('only the host gets the start button', () => {
+    const { socket } = show('/nebula/vega')
+    act(() => socket.receive('room', lobby(['tham', 'vega'])))
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+    expect(screen.getByText('Waiting for tham to start')).toBeTruthy()
+  })
+
+  test('the host starts the game', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', lobby(['tham', 'vega'])))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    expect(socket.sent).toContainEqual(['start', { mode: 'classic' }])
+  })
+
+  test('a host change moves the button to the next player', () => {
+    const { socket } = show('/nebula/vega')
+    act(() => socket.receive('room', lobby(['tham', 'vega'])))
+    act(() => socket.receive('room', lobby(['vega'], 'vega')))
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy()
+  })
+})

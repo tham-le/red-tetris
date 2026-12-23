@@ -1,3 +1,4 @@
+import type { Mode } from '../../shared/protocol.ts'
 import { connectionChanged, roomLeft, type AppThunk } from './store.ts'
 
 export const joinRoom =
@@ -13,4 +14,10 @@ export const joinRoom =
       socket.disconnect()
       dispatch(roomLeft())
     }
+  }
+
+export const startGame =
+  (mode: Mode): AppThunk =>
+  (_, __, { socket }) => {
+    socket.emit('start', { mode })
   }

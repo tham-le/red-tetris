@@ -2,6 +2,7 @@ import { useEffect, type SubmitEvent } from 'react'
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router'
 import { isName, NAME_PATTERN } from '../../shared/names.ts'
 import { joinRoom } from './actions.ts'
+import { Lobby } from './components/Lobby.tsx'
 import { useAppDispatch, useAppSelector } from './store.ts'
 
 const Home = () => {
@@ -34,18 +35,19 @@ const Room = () => {
   const dispatch = useAppDispatch()
   const connection = useAppSelector(state => state.connection)
   const error = useAppSelector(state => state.room.error)
+  const joined = useAppSelector(state => state.room.state !== null)
   useEffect(() => dispatch(joinRoom(room, player)), [dispatch, room, player])
   return (
     <section>
       <h2>{room}</h2>
       <p>{player}</p>
-      {error === null ? (
-        <p role="status">{connection}</p>
-      ) : (
+      {error !== null && (
         <p role="alert">
           {error} <Link to="/">Back</Link>
         </p>
       )}
+      {error === null && !joined && <p role="status">{connection}</p>}
+      {joined && <Lobby me={player.trim()} />}
     </section>
   )
 }
