@@ -110,21 +110,27 @@ export interface GameState {
   readonly piece: Piece | null
   readonly pieces: readonly PieceSpawn[]
   readonly next: number
+  readonly requested: number
+  readonly penalty: number
   readonly status: 'playing' | 'lost'
 }
 
-export interface Action {
-  readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick'
-}
+export type Action =
+  | { readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick' }
+  | { readonly type: 'pieces'; readonly from: number; readonly list: readonly PieceSpawn[] }
+  | { readonly type: 'penalty'; readonly rows: number }
 
 export type GameEvent =
   | { readonly type: 'move' | 'rotate' | 'lost' }
   | { readonly type: 'locked'; readonly board: Board; readonly cleared: number }
+  | { readonly type: 'needPieces'; readonly from: number }
 
 export interface StepResult {
   readonly state: GameState
   readonly events: readonly GameEvent[]
 }
+
+const LOW_QUEUE = 7
 
 const idle = (state: GameState): StepResult => ({ state, events: [] })
 
@@ -142,21 +148,35 @@ const spawnNext = (state: GameState): StepResult => {
 }
 
 export const createGame = (pieces: readonly PieceSpawn[]): GameState =>
-  spawnNext({ board: emptyBoard(), piece: null, pieces, next: 0, status: 'playing' }).state
+  spawnNext({ board: emptyBoard(), piece: null, pieces, next: 0, requested: 0, penalty: 0, status: 'playing' }).state
 
 const settle = (state: GameState, piece: Piece): StepResult => {
   if (cellsOf(piece).some(([, y]) => y < 0)) return lost(state)
-  const { board, cleared } = clearLines(lock(state.board, piece))
-  const spawned = spawnNext({ ...state, board, piece: null })
-  return { state: spawned.state, events: [{ type: 'locked', board, cleared }, ...spawned.events] }
+  const { board: cleared, cleared: lines } = clearLines(lock(state.board, piece))
+  const { board, overflow } = addPenalty(cleared, state.penalty)
+  const settled = { ...state, board, piece: null, penalty: 0 }
+  const result = overflow ? lost(settled) : spawnNext(settled)
+  return { state: result.state, events: [{ type: 'locked', board, cleared: lines }, ...result.events] }
 }
 
 const moved = (state: GameState, next: Piece, type: 'move' | 'rotate'): StepResult =>
   next === state.piece ? idle(state) : { state: { ...state, piece: next }, events: [{ type }] }
 
-export const step = (state: GameState, action: Action): StepResult => {
+const receive = (state: GameState, { from, list }: Extract<Action, { type: 'pieces' }>): StepResult => {
+  if (from !== state.pieces.length) return idle(state)
+  const filled = { ...state, pieces: [...state.pieces, ...list] }
+  return state.piece === null ? spawnNext(filled) : idle(filled)
+}
+
+const apply = (state: GameState, action: Action): StepResult => {
+  if (state.status === 'lost') return idle(state)
+  if (action.type === 'pieces') return receive(state, action)
+  if (action.type === 'penalty') {
+    const rows = Number.isInteger(action.rows) && action.rows > 0 ? action.rows : 0
+    return idle({ ...state, penalty: state.penalty + rows })
+  }
   const { board, piece } = state
-  if (state.status === 'lost' || piece === null) return idle(state)
+  if (piece === null) return idle(state)
   switch (action.type) {
     case 'left':
       return moved(state, move(board, piece, -1, 0), 'move')
@@ -173,4 +193,11 @@ export const step = (state: GameState, action: Action): StepResult => {
       return lower === piece ? settle(state, piece) : idle({ ...state, piece: lower })
     }
   }
+}
+
+export const step = (state: GameState, action: Action): StepResult => {
+  const { state: next, events } = apply(state, action)
+  const total = next.pieces.length
+  if (total - next.next >= LOW_QUEUE || next.requested === total) return { state: next, events }
+  return { state: { ...next, requested: total }, events: [...events, { type: 'needPieces', from: total }] }
 }

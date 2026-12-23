@@ -16,7 +16,6 @@ import {
   move,
   rotate,
   step,
-  type Action,
   type GameEvent,
   type GameState,
   type Piece,
@@ -234,7 +233,9 @@ describe('addPenalty', () => {
 
 const spawns = (...types: PieceType[]): PieceSpawn[] => types.map(type => ({ type, x: type === 'O' ? 4 : 3, y: 0 }))
 const idle = (state: GameState) => ({ state, events: [] as readonly GameEvent[] })
-const run = (state: GameState, ...types: Action['type'][]) => types.reduce((from, type) => step(from.state, { type }), idle(state))
+type Simple = 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick'
+const run = (state: GameState, ...types: Simple[]) => types.reduce((from, type) => step(from.state, { type }), idle(state))
+const padded = (...types: PieceType[]): PieceSpawn[] => spawns(...types, ...Array<PieceType>(7).fill('O'))
 const typesOf = (events: readonly GameEvent[]) => events.map(event => event.type)
 
 describe('createGame', () => {
@@ -251,7 +252,7 @@ describe('createGame', () => {
 
 describe('step', () => {
   test('moves and rotates the piece, with an event for the sound', () => {
-    const start = createGame(spawns('T'))
+    const start = createGame(padded('T'))
     expect(run(start, 'left').state.piece).toMatchObject({ x: 2 })
     expect(run(start, 'right', 'right').state.piece).toMatchObject({ x: 5 })
     expect(run(start, 'down').state.piece).toMatchObject({ y: 1 })
@@ -299,7 +300,7 @@ describe('step', () => {
   })
 
   test('loses when a piece locks above the board', () => {
-    const start = createGame(spawns('O'))
+    const start = createGame(padded('O'))
     const high = { ...start, board: withCell(4, 1, 'I'), piece: createPiece({ type: 'O', x: 4, y: -1 }) }
     const result = run(high, 'tick')
     expect(result.state.status).toBe('lost')
@@ -309,5 +310,61 @@ describe('step', () => {
   test('ignores every action once lost', () => {
     const over = run({ ...createGame(spawns('O')), board: withCell(4, 1, 'I'), piece: createPiece({ type: 'O', x: 4, y: -1 }) }, 'tick').state
     expect(step(over, { type: 'hard' })).toEqual({ state: over, events: [] })
+  })
+})
+
+describe('piece queue', () => {
+  const eight = spawns(...Array<PieceType>(8).fill('O'))
+
+  test('asks for more pieces once, when fewer than seven are left', () => {
+    const first = run(createGame(eight), 'hard')
+    expect(first.events).toContainEqual({ type: 'needPieces', from: 8 })
+    expect(typesOf(run(first.state, 'hard').events)).toEqual(['locked'])
+  })
+
+  test('appends the pieces it asked for and ignores an out of order list', () => {
+    const asked = run(createGame(eight), 'hard').state
+    const wrong = step(asked, { type: 'pieces', from: 3, list: spawns('T') })
+    expect(wrong.state).toBe(asked)
+    const right = step(asked, { type: 'pieces', from: 8, list: spawns('T', 'I') })
+    expect(right.state.pieces).toHaveLength(10)
+    expect(right.events).toEqual([])
+  })
+
+  test('waits for pieces when the list runs out, then spawns', () => {
+    const waiting = run(createGame(spawns('O')), 'hard')
+    expect(waiting.state.piece).toBeNull()
+    expect(waiting.events).toContainEqual({ type: 'needPieces', from: 1 })
+    const resumed = step(waiting.state, { type: 'pieces', from: 1, list: spawns('T') })
+    expect(resumed.state.piece).toMatchObject({ type: 'T' })
+  })
+})
+
+describe('penalty rows', () => {
+  const start = createGame(padded('O', 'O'))
+
+  test('are queued and leave the falling piece alone', () => {
+    const queued = step(step(start, { type: 'penalty', rows: 1 }).state, { type: 'penalty', rows: 2 }).state
+    expect(queued).toMatchObject({ penalty: 3, board: emptyBoard() })
+    expect(queued.piece).toBe(start.piece)
+  })
+
+  test('rise from the bottom right after the next lock', () => {
+    const queued = step(start, { type: 'penalty', rows: 2 }).state
+    const result = run(queued, 'hard')
+    expect(result.state.penalty).toBe(0)
+    expect(result.state.board).toEqual(bottom('....OO....', '....OO....', '##########', '##########'))
+    expect(result.events).toContainEqual({ type: 'locked', board: result.state.board, cleared: 0 })
+  })
+
+  test('lose the game when blocks are pushed out of the top', () => {
+    const full = { ...start, board: withCell(0, 0, 'I'), penalty: 1 }
+    const result = run(full, 'hard')
+    expect(result.state.status).toBe('lost')
+    expect(typesOf(result.events)).toEqual(['locked', 'lost'])
+  })
+
+  test.each([-3, 1.5, Number.NaN, 0])('ignore %s rows', rows => {
+    expect(step(start, { type: 'penalty', rows }).state.penalty).toBe(0)
   })
 })
