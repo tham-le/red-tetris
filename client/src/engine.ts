@@ -127,12 +127,14 @@ export interface GameState {
 
 export type Action =
   | { readonly type: 'left' | 'right' | 'rotate' | 'down' | 'hard' | 'tick' | 'hold' | 'zone' }
+  | { readonly type: 'time'; readonly dt: number }
   | { readonly type: 'pieces'; readonly from: number; readonly list: readonly PieceSpawn[] }
   | { readonly type: 'penalty'; readonly rows: number }
 
 export type GameEvent =
   | { readonly type: 'move' | 'rotate' | 'lost' | 'zoneStart' }
   | { readonly type: 'locked'; readonly board: Board; readonly cleared: number }
+  | { readonly type: 'zoneEnd'; readonly board: Board; readonly cleared: number }
   | { readonly type: 'needPieces'; readonly from: number }
 
 export interface StepResult {
@@ -154,7 +156,11 @@ const spawnNext = (state: GameState): StepResult => {
   if (spawn === undefined) return idle({ ...state, piece: null })
   const piece = createPiece(spawn)
   const spawned = { ...state, piece, next: state.next + 1 }
-  return collides(state.board, piece) ? lost(spawned) : idle(spawned)
+  if (!collides(state.board, piece)) return idle(spawned)
+  if (state.zoneLeft === 0) return lost(spawned)
+  const released = endZone(state)
+  const retry = spawnNext(released.state)
+  return { state: retry.state, events: [...released.events, ...retry.events] }
 }
 
 export const createGame = (pieces: readonly PieceSpawn[], mode: Mode = 'classic'): GameState =>
@@ -194,6 +200,20 @@ const scored = (state: GameState, cleared: number): GameState => {
 }
 
 const everyCell = (kind: Cell) => (row: Board[number]): boolean => row.every(cell => cell === kind)
+
+const endZone = (state: GameState): StepResult => {
+  const banked = everyCell('banked')
+  const count = state.board.filter(banked).length
+  const board = [...emptyRows(count), ...state.board.filter(row => !banked(row))]
+  const released = { ...scored(state, count), board, meter: 0, zoneLeft: 0 }
+  return { state: released, events: [{ type: 'zoneEnd', board, cleared: count }] }
+}
+
+const countdown = (state: GameState, dt: number): StepResult => {
+  if (state.zoneLeft <= 0 || !Number.isFinite(dt) || dt <= 0) return idle(state)
+  const left = state.zoneLeft - dt
+  return left > 0 ? idle({ ...state, zoneLeft: left }) : endZone(state)
+}
 
 const bankRows = (board: Board): Board => {
   const full = new Set(clearedRows(board))
@@ -241,6 +261,7 @@ const receive = (state: GameState, { from, list }: Extract<Action, { type: 'piec
 const apply = (state: GameState, action: Action): StepResult => {
   if (state.status === 'lost') return idle(state)
   if (action.type === 'pieces') return receive(state, action)
+  if (action.type === 'time') return countdown(state, action.dt)
   if (action.type === 'penalty') {
     const rows = Number.isInteger(action.rows) && action.rows > 0 ? action.rows : 0
     return idle({ ...state, penalty: state.penalty + rows })

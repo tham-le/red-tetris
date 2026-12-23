@@ -523,3 +523,69 @@ describe('zone meter, freeze and banked lines', () => {
     expect(state.board.some(row => row.includes('penalty'))).toBe(false)
   })
 })
+
+describe('the end of the zone', () => {
+  const rowsFull = (rows: number) =>
+    emptyBoard().map((row, y) => (y >= HEIGHT - rows ? row.map(() => 'banked' as const) : row))
+  const banking = (overrides: Partial<GameState> = {}): GameState => ({
+    ...createGame(padded('O'), 'zone'),
+    board: rowsFull(3),
+    meter: 1,
+    zoneLeft: 2000,
+    ...overrides,
+  })
+
+  test('time counts the zone down', () => {
+    expect(step(banking(), { type: 'time', dt: 500 })).toEqual({ state: banking({ zoneLeft: 1500 }), events: [] })
+  })
+
+  test.each([[0], [-5], [Number.NaN]])('ignores a time step of %s', dt => {
+    const state = banking()
+    expect(step(state, { type: 'time', dt }).state).toBe(state)
+  })
+
+  test('ignores time when the zone is off', () => {
+    const state = banking({ zoneLeft: 0 })
+    expect(step(state, { type: 'time', dt: 100 }).state).toBe(state)
+  })
+
+  test('when the time is up the banked rows clear together', () => {
+    const { state, events } = step(banking(), { type: 'time', dt: 2000 })
+    expect(state.board.every(row => row.every(cell => cell === null))).toBe(true)
+    expect([state.zoneLeft, state.meter, state.lines, state.score]).toEqual([0, 0, 3, 900])
+    expect(events).toEqual([{ type: 'zoneEnd', board: state.board, cleared: 3 }])
+  })
+
+  test('the stack above the banked rows falls down by their number', () => {
+    const board = banking().board.map((row, y) => (y === 10 ? row.map((_, x) => (x === 0 ? ('T' as const) : null)) : row))
+    const { state } = step(banking({ board }), { type: 'time', dt: 5000 })
+    expect(state.board[13]?.[0]).toBe('T')
+    expect(state.board).toHaveLength(HEIGHT)
+  })
+
+  test('the zone can end with nothing banked', () => {
+    const { state, events } = step(banking({ board: emptyBoard() }), { type: 'time', dt: 3000 })
+    expect([state.lines, state.zoneLeft]).toEqual([0, 0])
+    expect(events).toEqual([{ type: 'zoneEnd', board: emptyBoard(), cleared: 0 }])
+  })
+
+  const stack = (banked: number) =>
+    emptyBoard().map((row, y) =>
+      y >= HEIGHT - banked ? row.map(() => 'banked' as const) : row.map((_, x) => (x === 4 || x === 5 ? ('I' as const) : null)),
+    )
+  const dropLeft = { type: 'O' as const, x: 0, y: 0 }
+
+  test('a new piece with no room ends the zone and is then placed, not lost', () => {
+    const { state, events } = step(banking({ board: stack(16), piece: createPiece(dropLeft) }), { type: 'hard' })
+    expect(typesOf(events).slice(0, 2)).toEqual(['locked', 'zoneEnd'])
+    expect(state.status).toBe('playing')
+    expect(state.zoneLeft).toBe(0)
+    expect(state.piece).not.toBeNull()
+  })
+
+  test('a new piece with no room after the release is lost', () => {
+    const { state, events } = step(banking({ board: stack(1), piece: createPiece(dropLeft) }), { type: 'hard' })
+    expect(state.status).toBe('lost')
+    expect(typesOf(events)).toEqual(expect.arrayContaining(['zoneEnd', 'lost']))
+  })
+})

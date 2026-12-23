@@ -1,9 +1,10 @@
 import type { Mode, PieceSpawn } from '../../shared/protocol.ts'
 import { burstsFor } from './effects.ts'
-import { createGame, step, type Action, type GameState } from './engine.ts'
-import { burstsAdded, burstsEnded, connectionChanged, gameChanged, gameStarted, roomLeft, type AppThunk } from './store.ts'
+import { createGame, step, type Action } from './engine.ts'
+import { burstsAdded, burstsEnded, type Burst, connectionChanged, gameChanged, gameStarted, roomLeft, type AppThunk } from './store.ts'
 
 export const BURST_MS = 1700
+const RELEASE_BURST = { row: 16, count: 220, wide: 60 }
 
 export const joinRoom =
   (room: string, name: string): AppThunk<() => void> =>
@@ -33,9 +34,8 @@ export const beginGame =
   }
 
 const showBursts =
-  (before: GameState, action: Action): AppThunk =>
+  (bursts: Omit<Burst, 'id'>[]): AppThunk =>
   (dispatch, getState) => {
-    const bursts = burstsFor(before, action)
     const first = getState().effects.nextId
     dispatch(burstsAdded(bursts))
     const ids = bursts.map((_, index) => first + index)
@@ -52,7 +52,10 @@ export const play =
     for (const event of events) {
       if (event.type === 'locked') {
         socket.emit('locked', { board: event.board, cleared: event.cleared })
-        dispatch(showBursts(current, action))
+        dispatch(showBursts(burstsFor(current, action)))
+      } else if (event.type === 'zoneEnd') {
+        socket.emit('zone:end', { board: event.board, cleared: event.cleared })
+        dispatch(showBursts([RELEASE_BURST]))
       } else if (event.type === 'needPieces') socket.emit('pieces:more', { from: event.from })
       else if (event.type === 'lost') socket.emit('lost')
     }

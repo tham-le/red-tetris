@@ -1,4 +1,4 @@
-import { useGravity, useKeys } from '../hooks.ts'
+import { useGravity, useKeys, useZoneTimer } from '../hooks.ts'
 import { useAppSelector } from '../store.ts'
 import { Bursts } from './Bursts.tsx'
 import { Field } from './Field.tsx'
@@ -10,6 +10,7 @@ import { Stats } from './Stats.tsx'
 export const Game = ({ me }: { me: string }) => {
   useKeys()
   useGravity()
+  useZoneTimer()
   const game = useAppSelector(state => state.game.state)
   const next = game?.pieces[game.next]
   return (

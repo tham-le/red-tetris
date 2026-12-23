@@ -4,8 +4,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Mode } from '../../shared/protocol.ts'
 import { beginGame } from './actions.ts'
 import { Game } from './components/Game.tsx'
-import { TICK_MS, tickMs } from './hooks.ts'
-import { createStore } from './store.ts'
+import { TICK_MS, ZONE_STEP_MS, tickMs } from './hooks.ts'
+import type { GameState } from './engine.ts'
+import { createStore, gameChanged } from './store.ts'
 import { asGameSocket, fakeSocket } from './testing.ts'
 
 const mount = (type: 'T' | 'O' = 'T', mode: Mode = 'classic') => {
@@ -86,6 +87,15 @@ describe('keys', () => {
     expect(repeated.store.getState().game.state?.held).toBeNull()
   })
 
+  test('z starts the zone only when the meter is full', () => {
+    const { store } = mount('T', 'zone')
+    press('z')
+    expect(store.getState().game.state?.zoneLeft).toBe(0)
+    act(() => void store.dispatch(gameChanged({ ...(store.getState().game.state as GameState), meter: 1 })))
+    press('z')
+    expect(store.getState().game.state?.zoneLeft).toBeGreaterThan(0)
+  })
+
   test('stops listening when the game screen closes', () => {
     const { piece, unmount } = mount()
     unmount()
@@ -132,5 +142,27 @@ describe('tickMs', () => {
     expect(tickMs(9)).toBe(TICK_MS)
     expect(tickMs(1)).toBeLessThan(tickMs(0))
     expect(tickMs(2)).toBeLessThan(tickMs(1))
+  })
+})
+
+describe('zone timer', () => {
+  test('counts the zone down by the real time, and ends it', () => {
+    vi.useFakeTimers()
+    const { store, socket } = mount('O', 'zone')
+    act(() => void store.dispatch(gameChanged({ ...(store.getState().game.state as GameState), meter: 1, zoneLeft: 1000 })))
+    act(() => void vi.advanceTimersByTime(ZONE_STEP_MS * 3))
+    expect(store.getState().game.state?.zoneLeft).toBe(700)
+    act(() => void vi.advanceTimersByTime(ZONE_STEP_MS * 7))
+    expect(store.getState().game.state?.zoneLeft).toBe(0)
+    expect(socket.sent.at(-1)?.[0]).toBe('zone:end')
+    expect(store.getState().effects.bursts).toHaveLength(1)
+  })
+
+  test('does nothing while the zone is off', () => {
+    vi.useFakeTimers()
+    const { store } = mount('O', 'zone')
+    const before = store.getState().game.state
+    act(() => void vi.advanceTimersByTime(ZONE_STEP_MS * 5))
+    expect(store.getState().game.state?.zoneLeft).toBe(before?.zoneLeft)
   })
 })
