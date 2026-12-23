@@ -12,14 +12,19 @@ export const Game = ({ me }: { me: string }) => {
   const next = game?.pieces[game.next]
   return (
     <section aria-label="Game" className="game">
-      <Field />
-      <Incoming />
-      <aside>
-        {next !== undefined && <Preview type={next.type} />}
+      <aside className="side left">
         {game?.status === 'lost' && <p role="status">You are out. The others are still playing.</p>}
         <p>Left and right move, up turns, down drops one row, space drops all the way.</p>
       </aside>
-      <Opponents me={me} />
+      <div className="well">
+        <div className="halo" />
+        <Field />
+        <Incoming />
+      </div>
+      <aside className="side right">
+        {next !== undefined && <Preview type={next.type} />}
+        <Opponents me={me} />
+      </aside>
     </section>
   )
 }

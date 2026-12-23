@@ -42,8 +42,10 @@ const Room = () => {
   useEffect(() => dispatch(joinRoom(room, player)), [dispatch, room, player])
   return (
     <section>
-      <h2>{room}</h2>
-      <p>{player}</p>
+      <div className="where">
+        <h2>{room}</h2>
+        <p>{player}</p>
+      </div>
       {error !== null && (
         <p role="alert">
           {error} <Link to="/">Back</Link>

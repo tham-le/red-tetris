@@ -1,5 +1,8 @@
 :root {
   color-scheme: dark;
+  --a: #ff9a2e;
+  --w: #fff0c4;
+  --g: #ff6a1a;
 }
 * {
   box-sizing: border-box;
@@ -16,13 +19,22 @@ main {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px clamp(24px, 8vw, 120px);
+  gap: 8px;
+  padding: 12px 16px;
 }
 h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 44px);
+  font-size: 22px;
+  font-weight: 800;
   line-height: 1.05;
+}
+.where {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.where h2 {
+  font-size: 18px;
 }
 h2,
 p {
@@ -63,23 +75,55 @@ button {
 }
 
 .game {
-  --cell: min(calc((100dvh - 190px) / 20), 7vw);
-  display: flex;
-  gap: 24px;
-  align-items: flex-start;
+  --cell: min(calc((100dvh - 170px) / 20), calc((100vw - 400px) / 10), 36px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px 26px;
+  align-items: start;
+  justify-items: center;
+  margin-top: 8px;
 }
-.game aside {
+.side {
   display: grid;
   gap: 16px;
   max-width: 240px;
 }
+.side.left {
+  justify-self: end;
+  text-align: right;
+}
+.side.right {
+  justify-self: start;
+}
+.well {
+  position: relative;
+  padding: 0 7px;
+  background: linear-gradient(90deg, var(--w) 0 2px, #000c 2px 5px, transparent 5px calc(100% - 5px), #000c calc(100% - 5px) calc(100% - 2px), var(--w) calc(100% - 2px));
+}
+.halo {
+  position: absolute;
+  inset: 20% -70px -70px;
+  padding: 0 62px 62px;
+  pointer-events: none;
+  mask: linear-gradient(transparent, #000 60%);
+  opacity: 0.75;
+}
+.halo::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border: 5px solid var(--a);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 0 14px 3px var(--a), 0 0 46px 14px var(--g);
+}
 .field {
+  position: relative;
   display: grid;
   width: max-content;
   grid-template-columns: repeat(10, var(--cell));
   grid-auto-rows: var(--cell);
-  background: #000d;
-  border: 2px solid #fffa;
+  background: linear-gradient(#000000c8, #000000ee);
 }
 .cell {
   border: 1px solid #ffffff12;
@@ -127,8 +171,38 @@ button {
 }
 
 .incoming {
+  position: absolute;
+  left: -2px;
+  bottom: 0;
   display: grid;
   grid-auto-rows: var(--cell);
-  width: calc(var(--cell) / 2);
-  align-self: flex-end;
+  width: 6px;
+}
+.incoming .cell {
+  background: #ff2a2a;
+  border: 0;
+  box-shadow: 0 0 10px #ff2a2a;
+}
+
+@media (max-width: 720px) {
+  .game {
+    --cell: min(calc((100vw - 60px) / 10), calc((100dvh - 330px) / 20));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side.left,
+  .side.right {
+    grid-row: auto;
+    justify-self: center;
+    text-align: center;
+  }
+  .side.left {
+    order: 2;
+  }
+  .side.right {
+    order: 1;
+    margin-top: 48px;
+  }
+  .well {
+    order: 0;
+  }
 }
