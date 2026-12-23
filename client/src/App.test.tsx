@@ -108,6 +108,31 @@ describe('lobby', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  test('the host chooses the mode, classic first, and starts with it', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', lobby(['tham', 'vega'])))
+    expect(screen.getByRole('button', { name: 'Classic' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Zone' }))
+    expect(screen.getByRole('button', { name: 'Zone' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Classic' }).getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    expect(socket.sent).toContainEqual(['start', { mode: 'zone' }])
+  })
+
+  test('the next lobby remembers the mode of the last round', () => {
+    const { socket } = show('/nebula/tham')
+    act(() => socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'playing' }))
+    act(() => socket.receive('game:start', { mode: 'zone', pieces: [{ type: 'O', x: 4, y: 0 }] }))
+    act(() => socket.receive('room', { players: ['tham'], host: 'tham', out: [], status: 'over' }))
+    expect(screen.getByRole('button', { name: 'Zone' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  test('a player who is not the host has no mode to choose', () => {
+    const { socket } = show('/nebula/vega')
+    act(() => socket.receive('room', lobby(['tham', 'vega'])))
+    expect(screen.queryByRole('group', { name: 'Mode' })).toBeNull()
+  })
+
   test('only the host gets the start button', () => {
     const { socket } = show('/nebula/vega')
     act(() => socket.receive('room', lobby(['tham', 'vega'])))
@@ -310,13 +335,15 @@ describe('score', () => {
     return view
   }
 
-  test('zone shows lines, score and stage', () => {
+  test('zone shows lines, score and stage, and the keys for hold and zone', () => {
     start('zone')
+    expect(screen.getByText(/C holds the piece/)).toBeTruthy()
     expect(screen.getByLabelText('Score').textContent).toBe('LINES0SCORE0STAGE1')
   })
 
-  test('classic shows no score', () => {
+  test('classic shows no score and no zone keys', () => {
     start('classic')
+    expect(screen.queryByText(/C holds the piece/)).toBeNull()
     expect(screen.queryByLabelText('Score')).toBeNull()
   })
 })

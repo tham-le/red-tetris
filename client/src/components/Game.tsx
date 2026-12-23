@@ -20,6 +20,7 @@ export const Game = ({ me }: { me: string }) => {
         {game?.held != null && <Preview type={game.held} label="Held piece" />}
         {game?.status === 'lost' && <p role="status">You are out. The others are still playing.</p>}
         <p>Left and right move, up turns, down drops one row, space drops all the way.</p>
+        {game?.mode === 'zone' && <p>C holds the piece. Z starts the Zone once the meter is full.</p>}
       </aside>
       <div className="well">
         <div className="halo" />

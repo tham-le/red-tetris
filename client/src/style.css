@@ -364,3 +364,14 @@ button:hover {
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
+
+.modes {
+  display: flex;
+  gap: 8px;
+}
+.modes button {
+  border-color: transparent;
+}
+.modes button[aria-pressed='true'] {
+  border-color: var(--a);
+}
