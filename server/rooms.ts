@@ -1,7 +1,7 @@
 import type { Server } from 'socket.io'
 import type { ClientToServerEvents, ServerToClientEvents } from '../shared/protocol.ts'
 import { Game } from './game.ts'
-import { parseJoin } from './validate.ts'
+import { parseJoin, parseLocked, parseMore, parseStart } from './validate.ts'
 
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents>
 
@@ -28,6 +28,38 @@ export const attachRooms = (io: GameServer): void => {
       game = target
       void socket.join(key)
       announce(target, target.status)
+    })
+
+    socket.on('start', payload => {
+      const parsed = parseStart(payload)
+      if (game === undefined || parsed === null) return
+      const result = game.start(socket.id, parsed.mode)
+      if (!result.ok) return
+      announce(game, 'lobby')
+      io.to(game.room).emit('game:start', { mode: parsed.mode, pieces: result.pieces })
+    })
+
+    socket.on('locked', payload => {
+      const parsed = parseLocked(payload)
+      if (game === undefined || parsed === null) return
+      const result = game.locked(socket.id, parsed.board, parsed.cleared, Date.now())
+      if (result === null) return
+      socket.to(game.room).emit('spectrum', { player: result.name, heights: result.heights })
+      for (const id of result.victims) io.to(id).emit('penalty', { rows: result.rows })
+    })
+
+    socket.on('pieces:more', payload => {
+      const parsed = parseMore(payload)
+      if (game === undefined || parsed === null) return
+      const list = game.more(socket.id, parsed.from)
+      if (list !== null) socket.emit('pieces', { from: parsed.from, list })
+    })
+
+    socket.on('lost', () => {
+      if (game === undefined) return
+      const was = game.status
+      game.lost(socket.id)
+      announce(game, was)
     })
 
     socket.on('disconnect', () => {

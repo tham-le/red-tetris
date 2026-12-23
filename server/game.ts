@@ -41,8 +41,10 @@ export class Game {
   }
 
   state(): RoomState {
-    const names = [...this.players.values()].map(player => player.name)
-    return { players: names, host: names[0] ?? '', status: this.status }
+    const players = [...this.players.values()]
+    const names = players.map(player => player.name)
+    const out = this.status === 'lobby' ? [] : players.filter(player => !player.alive).map(player => player.name)
+    return { players: names, host: names[0] ?? '', out, status: this.status }
   }
 
   join(id: string, name: string): { readonly ok: true } | Refusal {

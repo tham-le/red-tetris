@@ -12,6 +12,7 @@ export interface PieceSpawn {
 export interface RoomState {
   players: string[]
   host: string
+  out: string[]
   status: 'lobby' | 'playing' | 'over'
 }
 

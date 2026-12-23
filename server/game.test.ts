@@ -11,7 +11,7 @@ const roomOf = (...names: string[]) => {
 
 describe('Game join and leave', () => {
   test('the first player is the host', () => {
-    expect(roomOf('tham', 'vega').state()).toEqual({ players: ['tham', 'vega'], host: 'tham', status: 'lobby' })
+    expect(roomOf('tham', 'vega').state()).toEqual({ players: ['tham', 'vega'], host: 'tham', out: [], status: 'lobby' })
   })
 
   test('the next player to have joined becomes host when the host leaves', () => {
