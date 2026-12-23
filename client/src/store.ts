@@ -7,6 +7,7 @@ import {
 } from '@reduxjs/toolkit'
 import { useDispatch, useSelector } from 'react-redux'
 import type { RoomState } from '../../shared/protocol.ts'
+import type { GameState } from './engine.ts'
 import type { GameSocket } from './socket.ts'
 
 export type Connection = 'connecting' | 'online' | 'offline'
@@ -34,12 +35,28 @@ const room = createSlice({
   },
 })
 
+interface Game {
+  state: GameState | null
+}
+
+const game = createSlice({
+  name: 'game',
+  initialState: { state: null } as Game,
+  reducers: {
+    gameChanged: (_, action: PayloadAction<GameState>) => ({ state: action.payload }),
+  },
+  extraReducers: builder => {
+    builder.addCase(roomLeft, () => ({ state: null }))
+  },
+})
+
 export const { connectionChanged } = connection.actions
 export const { roomUpdated, joinFailed, roomLeft } = room.actions
+export const { gameChanged } = game.actions
 
 export const createStore = (socket: GameSocket) =>
   configureStore({
-    reducer: { connection: connection.reducer, room: room.reducer },
+    reducer: { connection: connection.reducer, room: room.reducer, game: game.reducer },
     middleware: getDefault => getDefault({ thunk: { extraArgument: { socket } } }),
   })
 

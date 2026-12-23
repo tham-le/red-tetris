@@ -1,0 +1,88 @@
+import { describe, expect, test } from 'vitest'
+import type { PieceSpawn, PieceType } from '../../shared/protocol.ts'
+import { beginGame, play } from './actions.ts'
+import { bindSocket } from './socket.ts'
+import { createStore, roomLeft } from './store.ts'
+import { asGameSocket, fakeSocket } from './testing.ts'
+
+const spawns = (...types: PieceType[]): PieceSpawn[] => types.map(type => ({ type, x: type === 'O' ? 4 : 3, y: 0 }))
+const plenty = (...types: PieceType[]) => spawns(...types, ...Array<PieceType>(8).fill('O'))
+
+const setup = () => {
+  const socket = fakeSocket()
+  const store = createStore(asGameSocket(socket))
+  bindSocket(asGameSocket(socket), store)
+  return { socket, store }
+}
+
+describe('play', () => {
+  test('does nothing before a game has started', () => {
+    const { store, socket } = setup()
+    store.dispatch(play({ type: 'left' }))
+    expect(store.getState().game.state).toBeNull()
+    expect(socket.sent).toEqual([])
+  })
+
+  test('runs the engine and keeps the new state in the store', () => {
+    const { store } = setup()
+    store.dispatch(beginGame(plenty('T')))
+    expect(store.getState().game.state?.piece).toMatchObject({ type: 'T', x: 3 })
+    store.dispatch(play({ type: 'left' }))
+    expect(store.getState().game.state?.piece).toMatchObject({ x: 2 })
+  })
+
+  test('keeps the same state for a move that does nothing', () => {
+    const { store } = setup()
+    store.dispatch(beginGame(plenty('O')))
+    for (let i = 0; i < 6; i++) store.dispatch(play({ type: 'left' }))
+    const atWall = store.getState().game.state
+    store.dispatch(play({ type: 'left' }))
+    expect(store.getState().game.state).toBe(atWall)
+  })
+
+  test('tells the server about a lock', () => {
+    const { store, socket } = setup()
+    store.dispatch(beginGame(plenty('O')))
+    store.dispatch(play({ type: 'hard' }))
+    const [name, payload] = socket.sent[0] as [string, { board: unknown[][]; cleared: number }]
+    expect(name).toBe('locked')
+    expect(payload.cleared).toBe(0)
+    expect(payload.board[19]?.[4]).toBe('O')
+  })
+
+  test('asks for more pieces and reports a loss', () => {
+    const { store, socket } = setup()
+    store.dispatch(beginGame(spawns('O')))
+    store.dispatch(play({ type: 'hard' }))
+    expect(socket.sent.map(([name]) => name)).toEqual(['locked', 'pieces:more'])
+    expect(socket.sent[1]).toEqual(['pieces:more', { from: 1 }])
+    store.dispatch(beginGame(plenty(...Array<PieceType>(6).fill('O'))))
+    for (let i = 0; i < 11; i++) store.dispatch(play({ type: 'hard' }))
+    expect(socket.sent.at(-1)).toEqual(['lost', undefined])
+  })
+})
+
+describe('messages from the server', () => {
+  test('game:start begins a game with the pieces', () => {
+    const { store, socket } = setup()
+    socket.receive('game:start', { mode: 'classic', pieces: plenty('J') })
+    expect(store.getState().game.state?.piece).toMatchObject({ type: 'J' })
+  })
+
+  test('pieces extend the list and penalty queues rows', () => {
+    const { store, socket } = setup()
+    socket.receive('game:start', { mode: 'classic', pieces: spawns('O') })
+    socket.receive('penalty', { rows: 2 })
+    expect(store.getState().game.state?.penalty).toBe(2)
+    store.dispatch(play({ type: 'hard' }))
+    socket.receive('pieces', { from: 1, list: spawns('T') })
+    expect(store.getState().game.state?.piece).toMatchObject({ type: 'T' })
+  })
+
+  test('leaving the room drops the game', () => {
+    const { store, socket } = setup()
+    socket.receive('game:start', { mode: 'classic', pieces: plenty('J') })
+    store.dispatch(roomLeft())
+    expect(store.getState().game.state).toBeNull()
+  })
+})
