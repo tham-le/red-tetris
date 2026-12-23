@@ -50,7 +50,9 @@ export const cellsOf = (piece: Piece): Position[] =>
     row.flatMap((filled, dx): Position[] => (filled ? [[piece.x + dx, piece.y + dy]] : [])),
   )
 
-export const emptyBoard = (): Board => Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(null))
+const emptyRows = (count: number): Board => Array.from({ length: count }, () => Array(WIDTH).fill(null))
+
+export const emptyBoard = (): Board => emptyRows(HEIGHT)
 
 const isFree = (board: Board, [x, y]: Position): boolean =>
   x >= 0 && x < WIDTH && y < HEIGHT && (y < 0 || board[y]?.[x] === null)
@@ -79,4 +81,17 @@ export const rotate = (board: Board, piece: Piece): Piece => {
 export const landing = (board: Board, piece: Piece): Piece => {
   const next = move(board, piece, 0, 1)
   return next === piece ? piece : landing(board, next)
+}
+
+export const lock = (board: Board, piece: Piece): Board => {
+  const filled = new Set(cellsOf(piece).map(([x, y]) => y * WIDTH + x))
+  return board.map((row, y) => row.map((cell, x) => (filled.has(y * WIDTH + x) ? piece.type : cell)))
+}
+
+const isClearable = (row: Board[number]): boolean => row.every(cell => cell !== null && cell !== 'penalty' && cell !== 'banked')
+
+export const clearLines = (board: Board): { board: Board; cleared: number } => {
+  const kept = board.filter(row => !isClearable(row))
+  const cleared = board.length - kept.length
+  return { board: [...emptyRows(cleared), ...kept], cleared }
 }

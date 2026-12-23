@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Board, Cell, PieceType } from '../../shared/protocol.ts'
-import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece, landing } from './engine.ts'
+import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece, landing, lock, clearLines } from './engine.ts'
 
 describe('piece table', () => {
   test('has the seven pieces', () => {
@@ -130,5 +130,53 @@ describe('landing', () => {
   test('returns the same piece when it already rests', () => {
     const resting = landing(emptyBoard(), square(4, 0))
     expect(landing(emptyBoard(), resting)).toBe(resting)
+  })
+})
+
+const cell = (char: string): Cell =>
+  char === '.' ? null : char === '#' ? 'penalty' : char === 'B' ? 'banked' : (char as PieceType)
+
+const bottom = (...rows: string[]): Board => [
+  ...emptyBoard().slice(rows.length),
+  ...rows.map(row => [...row].map(cell)),
+]
+
+describe('lock', () => {
+  test('writes the piece type into its cells and keeps the old board', () => {
+    const board = withCell(0, 19, 'Z')
+    const locked = lock(board, createPiece({ type: 'T', x: 3, y: 17 }))
+    expect(locked[17]?.[4]).toBe('T')
+    expect(locked.flat().filter(c => c === 'T')).toHaveLength(4)
+    expect(locked[19]?.[0]).toBe('Z')
+    expect(board.flat().filter(c => c === 'T')).toHaveLength(0)
+  })
+
+  test('ignores cells above the board', () => {
+    const locked = lock(emptyBoard(), createPiece({ type: 'I', x: 0, y: -1 }))
+    expect(locked.flat().filter(c => c === 'I')).toHaveLength(4)
+    expect(locked[0]?.slice(0, 4)).toEqual(['I', 'I', 'I', 'I'])
+    expect(lock(emptyBoard(), createPiece({ type: 'I', x: 0, y: -2 }))).toEqual(emptyBoard())
+  })
+})
+
+describe('clearLines', () => {
+  test('removes full rows and drops the rows above', () => {
+    const result = clearLines(bottom('T.........', 'IIIIIIIIII', 'Z.Z.Z.Z.Z.', 'JJJJJJJJJJ'))
+    expect(result.cleared).toBe(2)
+    expect(result.board).toEqual(bottom('..........', '..........', 'T.........', 'Z.Z.Z.Z.Z.'))
+  })
+
+  test('keeps a row with a gap and reports zero', () => {
+    const board = bottom('IIII.IIIII')
+    expect(clearLines(board)).toEqual({ board, cleared: 0 })
+  })
+
+  test('clears four rows at once', () => {
+    expect(clearLines(bottom('IIIIIIIIII', 'IIIIIIIIII', 'IIIIIIIIII', 'IIIIIIIIII')).cleared).toBe(4)
+  })
+
+  test('never clears penalty or banked rows', () => {
+    const board = bottom('BBBBBBBBBB', 'IIIIIIIIII', '##########')
+    expect(clearLines(board).board).toEqual(bottom('BBBBBBBBBB', '##########'))
   })
 })
