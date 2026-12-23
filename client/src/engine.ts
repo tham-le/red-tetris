@@ -4,11 +4,13 @@ export const WIDTH = 10
 export const HEIGHT = 20
 
 export type Shape = readonly (readonly boolean[])[]
+export type Rotation = 0 | 1 | 2 | 3
 export type Position = readonly [x: number, y: number]
 
 export interface Piece {
   readonly type: PieceType
   readonly shape: Shape
+  readonly rotation: Rotation
   readonly x: number
   readonly y: number
 }
@@ -25,7 +27,23 @@ export const SHAPES: Readonly<Record<PieceType, Shape>> = {
   L: shape('..#', '###', '...'),
 }
 
-export const createPiece = ({ type, x, y }: PieceSpawn): Piece => ({ type, shape: SHAPES[type], x, y })
+type Kicks = Readonly<Record<Rotation, readonly Position[]>>
+
+const KICKS: Kicks = {
+  0: [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+  1: [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+  2: [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+  3: [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+}
+
+const I_KICKS: Kicks = {
+  0: [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+  1: [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]],
+  2: [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+  3: [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+}
+
+export const createPiece = ({ type, x, y }: PieceSpawn): Piece => ({ type, shape: SHAPES[type], rotation: 0, x, y })
 
 export const cellsOf = (piece: Piece): Position[] =>
   piece.shape.flatMap((row, dy) =>
@@ -44,4 +62,16 @@ const shifted = (piece: Piece, dx: number, dy: number): Piece => ({ ...piece, x:
 export const move = (board: Board, piece: Piece, dx: number, dy: number): Piece => {
   const next = shifted(piece, dx, dy)
   return collides(board, next) ? piece : next
+}
+
+const turned = (piece: Piece): Piece => ({
+  ...piece,
+  shape: piece.shape.map((_, x) => piece.shape.map(row => row[x] === true).reverse()),
+  rotation: ((piece.rotation + 1) % 4) as Rotation,
+})
+
+export const rotate = (board: Board, piece: Piece): Piece => {
+  if (piece.type === 'O') return piece
+  const kicks = (piece.type === 'I' ? I_KICKS : KICKS)[piece.rotation]
+  return kicks.map(([dx, dy]) => shifted(turned(piece), dx, dy)).find(next => !collides(board, next)) ?? piece
 }

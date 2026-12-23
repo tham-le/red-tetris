@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import type { Board, Cell } from '../../shared/protocol.ts'
-import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move } from './engine.ts'
+import type { Board, Cell, PieceType } from '../../shared/protocol.ts'
+import { HEIGHT, SHAPES, WIDTH, cellsOf, collides, createPiece, emptyBoard, move, rotate, type Piece } from './engine.ts'
 
 describe('piece table', () => {
   test('has the seven pieces', () => {
@@ -78,5 +78,42 @@ describe('move', () => {
     const piece = square(0, 4)
     expect(move(emptyBoard(), piece, -1, 0)).toBe(piece)
     expect(move(withCell(2, 4, 'I'), piece, 1, 0)).toBe(piece)
+  })
+})
+
+describe('rotate', () => {
+  const turn = (piece: Piece, times: number): Piece =>
+    times === 0 ? piece : turn(rotate(emptyBoard(), piece), times - 1)
+
+  test('turns clockwise inside the box', () => {
+    const piece = createPiece({ type: 'T', x: 3, y: 5 })
+    expect(cellsOf(turn(piece, 1))).toEqual([[4, 5], [4, 6], [5, 6], [4, 7]])
+    expect(cellsOf(turn(piece, 2))).toEqual([[3, 6], [4, 6], [5, 6], [4, 7]])
+  })
+
+  test.each(Object.keys(SHAPES) as PieceType[])('%s is back at the start after four turns', type => {
+    const piece = createPiece({ type, x: 3, y: 5 })
+    expect(turn(piece, 4)).toEqual(piece)
+  })
+
+  test('does nothing for the square', () => {
+    const piece = square(4, 4)
+    expect(rotate(emptyBoard(), piece)).toBe(piece)
+  })
+
+  test('kicks away from a wall', () => {
+    const upright = turn(createPiece({ type: 'T', x: 3, y: 5 }), 1)
+    expect(rotate(emptyBoard(), { ...upright, x: -1 })).toMatchObject({ x: 0, y: 5, rotation: 2 })
+  })
+
+  test('kicks up from the floor', () => {
+    const flat = createPiece({ type: 'I', x: 3, y: HEIGHT - 2 })
+    expect(rotate(emptyBoard(), flat)).toMatchObject({ x: 4, y: HEIGHT - 4, rotation: 1 })
+  })
+
+  test('returns the same piece when every kick is blocked', () => {
+    const piece = createPiece({ type: 'I', x: 3, y: 5 })
+    const tunnel = emptyBoard().map((row, y) => (y === 6 ? row : row.map((): Cell => 'penalty')))
+    expect(rotate(tunnel, piece)).toBe(piece)
   })
 })
